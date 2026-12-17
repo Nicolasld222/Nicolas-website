@@ -1,0 +1,71 @@
+---
+import { getLayer, skills, skillsIntro } from '../data/portfolio';
+import Constellation from './Constellation.astro';
+import LayerSection from './LayerSection.astro';
+
+const layer = getLayer('stack');
+---
+
+<LayerSection layer={layer}>
+  <div class="skills">
+    <h2 class="section-title" id="stack-titulo">Stack</h2>
+    <p class="section-intro">{skillsIntro}</p>
+    <ul class="skills__list">
+      {
+        skills.map((group) => (
+          <li class="skill-group">
+            <div>
+              <h3 class="skill-group__name">{group.name}</h3>
+              <p class="skill-group__note">{group.note}</p>
+            </div>
+            <Constellation name={group.name} items={group.items} />
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</LayerSection>
+
+<style>
+  .skills {
+    max-width: 44rem;
+  }
+
+  .skills__list {
+    margin: 3rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .skill-group {
+    display: grid;
+    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem 2.5rem;
+    padding: 1.6rem 0;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .skill-group:last-child {
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .skill-group__name {
+    font-size: var(--step-1);
+    font-weight: 400;
+    line-height: 1.2;
+  }
+
+  .skill-group__note {
+    margin-top: 0.4rem;
+    color: var(--dust);
+    font-size: 0.95rem;
+    line-height: 1.45;
+  }
+
+  @media (max-width: 759px) {
+    .skill-group {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

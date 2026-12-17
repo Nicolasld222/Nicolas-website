@@ -1,0 +1,152 @@
+---
+/**
+ * Dibuja un grupo de habilidades como una constelación (SVG generado al compilar).
+ * Las estrellas se reparten sin que sus nombres se pisen y se unen con el
+ * camino más corto posible, como en un atlas estelar.
+ */
+import { seededRandom } from '../scripts/space/types';
+
+interface Props {
+  name: string;
+  items: string[];
+}
+
+type Box = [number, number, number, number];
+interface Star {
+  x: number;
+  y: number;
+  label: string;
+  size: number;
+  anchor: 'start' | 'end';
+  box: Box;
+}
+
+const { name, items } = Astro.props;
+
+const WIDTH = 340;
+const HEIGHT = 200;
+const PAD = 14;
+const CHAR = 6.7; // ancho aproximado de un carácter a 12 px
+
+let seed = 7;
+for (const char of name) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
+const random = seededRandom(seed);
+
+const labelBox = (x: number, y: number, label: string, anchor: Star['anchor']): Box => {
+  const width = label.length * CHAR + 10;
+  return anchor === 'start' ? [x - 7, y - 10, x + width, y + 10] : [x - width, y - 10, x + 7, y + 10];
+};
+const overlaps = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+
+const stars: Star[] = [];
+for (const label of items) {
+  let best: Star | null = null;
+  let bestScore = -Infinity;
+  for (let attempt = 0; attempt < 80; attempt++) {
+    const x = PAD + random() * (WIDTH - PAD * 2);
+    const y = PAD + 6 + random() * (HEIGHT - PAD * 2 - 12);
+    const width = label.length * CHAR + 10;
+    const anchor: Star['anchor'] = x + width < WIDTH - 4 ? 'start' : 'end';
+    if (anchor === 'end' && x - width < 4) continue;
+    const box = labelBox(x, y, label, anchor);
+    if (stars.some((star) => overlaps(box, star.box))) continue;
+    const nearest = stars.length ? Math.min(...stars.map((star) => Math.hypot(star.x - x, star.y - y))) : 1e3;
+    if (nearest > bestScore) {
+      bestScore = nearest;
+      best = { x, y, label, size: 0, anchor, box };
+    }
+  }
+  if (!best) {
+    const y = PAD + 10 + stars.length * 24;
+    best = { x: PAD, y, label, size: 0, anchor: 'start', box: labelBox(PAD, y, label, 'start') };
+  }
+  best.size = 1.4 + random() * 1.5;
+  stars.push(best);
+}
+
+// Líneas de la constelación: árbol de expansión mínima (algoritmo de Prim)
+const edges: [number, number][] = [];
+const connected = new Set<number>([0]);
+while (stars.length > 1 && connected.size < stars.length) {
+  let bestEdge: [number, number] | null = null;
+  let bestDistance = Infinity;
+  for (const i of connected) {
+    for (let j = 0; j < stars.length; j++) {
+      if (connected.has(j)) continue;
+      const distance = Math.hypot(stars[i].x - stars[j].x, stars[i].y - stars[j].y);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestEdge = [i, j];
+      }
+    }
+  }
+  if (!bestEdge) break;
+  edges.push(bestEdge);
+  connected.add(bestEdge[1]);
+}
+
+const titleId = `constelacion-${seed}`;
+---
+
+<svg class="constellation" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-labelledby={titleId}>
+  <title id={titleId}>{`${name}: ${items.join(', ')}`}</title>
+  <g class="constellation__lines">
+    {edges.map(([a, b]) => <line x1={stars[a].x} y1={stars[a].y} x2={stars[b].x} y2={stars[b].y} />)}
+  </g>
+  {
+    stars.map((star) => (
+      <g class="constellation__star">
+        <circle class="constellation__halo" cx={star.x} cy={star.y} r={star.size * 3.2} />
+        <circle class="constellation__core" cx={star.x} cy={star.y} r={star.size} />
+        <text x={star.anchor === 'start' ? star.x + 8 : star.x - 8} y={star.y + 4} text-anchor={star.anchor}>
+          {star.label}
+        </text>
+      </g>
+    ))
+  }
+</svg>
+
+<style>
+  .constellation {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .constellation__lines line {
+    stroke: var(--layer-light);
+    stroke-opacity: 0.38;
+    stroke-width: 1;
+  }
+
+  .constellation__halo {
+    fill: var(--layer-light);
+    fill-opacity: 0.13;
+    transition: fill-opacity 0.25s ease;
+  }
+
+  .constellation__core {
+    fill: var(--starlight);
+    transition: fill 0.25s ease;
+  }
+
+  .constellation text {
+    fill: var(--dust);
+    font-family: var(--font);
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    transition: fill 0.25s ease;
+  }
+
+  .constellation__star:hover .constellation__core {
+    fill: var(--layer-light);
+  }
+
+  .constellation__star:hover .constellation__halo {
+    fill-opacity: 0.3;
+  }
+
+  .constellation__star:hover text {
+    fill: var(--starlight);
+  }
+</style>

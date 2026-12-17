@@ -1,0 +1,65 @@
+---
+/**
+ * Envoltorio de cada sección: le da su id, su objeto 3D (data-scene),
+ * su color de luz y la línea de profundidad con la distancia real.
+ */
+import type { Layer } from '../data/portfolio';
+import { formatDistance } from '../lib/distance';
+
+interface Props {
+  layer: Layer;
+  /** Muestra la línea con el lugar y la distancia (no tiene sentido en la portada) */
+  marker?: boolean;
+  class?: string;
+}
+
+const { layer, marker = true, class: className } = Astro.props;
+---
+
+<section
+  id={layer.id}
+  class:list={['layer', className]}
+  data-scene={layer.scene}
+  tabindex="-1"
+  aria-labelledby={`${layer.id}-titulo`}
+  style={`--layer-light: ${layer.light}`}
+>
+  {
+    marker && (
+      <div class="marker">
+        <span class="marker__place">{layer.place}</span>
+        <span class="marker__line" aria-hidden="true" />
+        <span class="marker__distance">{formatDistance(layer.km)}</span>
+      </div>
+    )
+  }
+  <slot />
+</section>
+
+<style>
+  .marker {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    max-width: 58rem;
+    margin-bottom: clamp(3rem, 9vh, 5.5rem);
+    font-size: 0.92rem;
+  }
+
+  .marker__place {
+    color: var(--layer-light);
+  }
+
+  .marker__line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--layer-light), rgb(238 241 248 / 0.14) 35%, rgb(238 241 248 / 0));
+    opacity: 0.7;
+  }
+
+  .marker__distance {
+    color: var(--dust);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+</style>

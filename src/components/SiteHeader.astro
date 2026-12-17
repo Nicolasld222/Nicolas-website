@@ -1,0 +1,185 @@
+---
+import { layers, profile } from '../data/portfolio';
+import { formatDistance } from '../lib/distance';
+
+const sections = layers.filter((layer) => layer.id !== 'inicio');
+---
+
+<header class="header">
+  <a class="header__home" href="#inicio">{profile.name}</a>
+  <nav class="header__nav" aria-label="Secciones">
+    <ul>
+      {
+        sections.map((layer) => (
+          <li>
+            <a href={`#${layer.id}`} data-nav={layer.id}>
+              {layer.label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+  <button class="header__menu" type="button" aria-expanded="false" aria-controls="menu" data-menu-button>
+    Menú
+  </button>
+</header>
+
+<div class="menu" id="menu" hidden data-menu>
+  <nav aria-label="Secciones">
+    <ol class="menu__list">
+      {
+        layers.map((layer) => (
+          <li>
+            <a class="menu__link" href={`#${layer.id}`}>
+              <span class="menu__label">{layer.label}</span>
+              <span class="menu__place">
+                {layer.place}, a {formatDistance(layer.km)}
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ol>
+  </nav>
+</div>
+
+<style>
+  .header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+    padding: max(1.1rem, env(safe-area-inset-top)) var(--gutter) 1.1rem;
+    text-shadow: 0 0 1rem rgb(2 3 10 / 0.9);
+  }
+
+  .header::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 -3rem;
+    z-index: -1;
+    background: linear-gradient(rgb(2 3 10 / 0.94) 0%, rgb(2 3 10 / 0.75) 55%, rgb(2 3 10 / 0));
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    pointer-events: none;
+  }
+
+  :global(html.is-scrolled) .header::before {
+    opacity: 1;
+  }
+
+  .header__home {
+    font-size: 1.05rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    text-decoration: none;
+  }
+
+  .header__nav ul {
+    display: flex;
+    gap: clamp(1.1rem, 2.2vw, 2.25rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .header__nav a {
+    color: var(--dust);
+    font-size: 0.98rem;
+    text-decoration: none;
+    text-underline-offset: 0.45em;
+    transition: color 0.2s ease;
+  }
+
+  .header__nav a:hover {
+    color: var(--starlight);
+  }
+
+  .header__nav a[aria-current='true'] {
+    color: var(--starlight);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: var(--light);
+  }
+
+  .header__menu {
+    display: none;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: 0.45rem 1.1rem;
+    border: 1px solid var(--hairline);
+    border-radius: 999px;
+    background: rgb(2 3 10 / 0.5);
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  @media (max-width: 899px) {
+    .header__nav {
+      display: none;
+    }
+
+    .header__menu {
+      display: inline-flex;
+    }
+  }
+
+  .menu {
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 6rem var(--gutter) 3rem;
+    background: radial-gradient(120% 60% at 50% 0%, #0a1530 0%, var(--void) 70%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .menu[hidden] {
+    display: none;
+  }
+
+  :global(html.menu-open) .menu {
+    opacity: 1;
+  }
+
+  .menu__list {
+    display: grid;
+    gap: 1.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .menu__link {
+    display: grid;
+    gap: 0.15rem;
+    text-decoration: none;
+  }
+
+  .menu__label {
+    font-size: clamp(1.9rem, 8vw, 2.6rem);
+    font-weight: 300;
+    line-height: 1.1;
+    transition: color 0.2s ease;
+  }
+
+  .menu__link:hover .menu__label {
+    color: var(--light);
+  }
+
+  .menu__place {
+    color: var(--dust);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

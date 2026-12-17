@@ -1,0 +1,175 @@
+---
+import { layers } from '../data/portfolio';
+import { formatDistance } from '../lib/distance';
+
+// Posición inicial de cada marca; ui.ts la ajusta a la posición real de cada sección
+const last = Math.max(layers.length - 1, 1);
+const start = formatDistance(layers[0]?.km ?? 0);
+---
+
+<!-- Medidor de distancia: decorativo; la misma información está en el texto de cada sección -->
+<div class="gauge" aria-hidden="true">
+  <div class="gauge__scale">
+    <span class="gauge__line"></span>
+    <span class="gauge__travelled"></span>
+    {
+      layers.map((layer, index) => (
+        <span class="gauge__tick" data-gauge-tick={layer.id} style={`--at: ${(index / last).toFixed(4)}`}>
+          <span class="gauge__place">{layer.place}</span>
+        </span>
+      ))
+    }
+    <span class="gauge__probe"></span>
+  </div>
+  <p class="gauge__readout">
+    <span class="gauge__caption">Distancia a la Tierra</span>
+    <span class="gauge__value" data-depth-readout>{start}</span>
+  </p>
+</div>
+
+<p class="readout" aria-hidden="true">
+  <span data-depth-readout>{start}</span>
+</p>
+
+<style>
+  .gauge {
+    position: fixed;
+    z-index: 5;
+    top: 17vh;
+    bottom: 8vh;
+    right: clamp(1.5rem, 3vw, 3rem);
+    width: 10.5rem;
+    display: none;
+    grid-template-rows: 1fr auto;
+    gap: 2rem;
+    pointer-events: none;
+  }
+
+  @media (min-width: 1240px) {
+    .gauge {
+      display: grid;
+    }
+  }
+
+  .gauge__scale {
+    position: relative;
+  }
+
+  .gauge__line,
+  .gauge__travelled {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 1px;
+    background: var(--hairline);
+  }
+
+  .gauge__travelled {
+    background: var(--light);
+    opacity: 0.75;
+    transform-origin: top;
+    transform: scaleY(var(--descent, 0));
+  }
+
+  .gauge__tick {
+    position: absolute;
+    right: 0;
+    top: calc(var(--at) * 100%);
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    transform: translateY(-50%);
+  }
+
+  .gauge__tick::after {
+    content: '';
+    width: 0.55rem;
+    height: 1px;
+    background: rgb(238 241 248 / 0.4);
+    transition:
+      width 0.3s ease,
+      background-color 0.3s ease;
+  }
+
+  .gauge__place {
+    max-width: 8.5rem;
+    color: var(--faint);
+    font-size: 0.78rem;
+    line-height: 1.2;
+    text-align: right;
+    transition: color 0.3s ease;
+  }
+
+  .gauge__tick.is-active .gauge__place {
+    color: var(--starlight);
+  }
+
+  .gauge__tick.is-active::after {
+    width: 0.9rem;
+    background: var(--light);
+  }
+
+  .gauge__probe {
+    position: absolute;
+    top: calc(var(--descent, 0) * 100%);
+    right: -3px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--light);
+    box-shadow: 0 0 0.75rem var(--light);
+    transform: translateY(-50%);
+  }
+
+  .gauge__readout {
+    display: grid;
+    justify-items: end;
+    gap: 0.15rem;
+    text-align: right;
+  }
+
+  .gauge__caption {
+    color: var(--dust);
+    font-size: 0.75rem;
+  }
+
+  .gauge__value {
+    font-size: 1.05rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* Versión compacta para pantallas medianas y móviles */
+  .readout {
+    position: fixed;
+    z-index: 5;
+    right: var(--gutter);
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0.28rem 0.7rem;
+    border-radius: 999px;
+    background: rgb(2 3 10 / 0.7);
+    color: var(--dust);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+
+  .readout::before {
+    content: '';
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 50%;
+    background: var(--light);
+  }
+
+  @media (min-width: 1240px) {
+    .readout {
+      display: none;
+    }
+  }
+</style>

@@ -1,0 +1,160 @@
+---
+import { getLayer, projects, projectsIntro } from '../data/portfolio';
+import LayerSection from './LayerSection.astro';
+import Planetoid from './Planetoid.astro';
+
+const layer = getLayer('proyectos');
+---
+
+<LayerSection layer={layer}>
+  <div class="projects">
+    <h2 class="section-title" id="proyectos-titulo">Proyectos</h2>
+    <p class="section-intro">{projectsIntro}</p>
+    <ul class="projects__list">
+      {
+        projects.map((project) => (
+          <li class="project">
+            <Planetoid tint={project.tint} seed={project.title} />
+            <div class="project__body">
+              <h3 class="project__title">{project.title}</h3>
+              <p class="project__summary">{project.summary}</p>
+            </div>
+            <dl class="project__meta">
+              <div>
+                <dt class="visually-hidden">Año</dt>
+                <dd class="project__year">{project.year}</dd>
+              </div>
+              <div>
+                <dt class="visually-hidden">Tecnologías</dt>
+                <dd class="project__stack">{project.stack.join(', ')}</dd>
+              </div>
+            </dl>
+            {(project.demo || project.code) && (
+              <p class="project__links">
+                {project.demo && (
+                  <a class="link" href={project.demo} target="_blank" rel="noopener noreferrer">
+                    Ver sitio
+                    <span class="visually-hidden">
+                      {' '}
+                      de {project.title} (se abre en otra pestaña)
+                    </span>
+                  </a>
+                )}
+                {project.code && (
+                  <a class="link" href={project.code} target="_blank" rel="noopener noreferrer">
+                    Ver código
+                    <span class="visually-hidden">
+                      {' '}
+                      de {project.title} (se abre en otra pestaña)
+                    </span>
+                  </a>
+                )}
+              </p>
+            )}
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</LayerSection>
+
+<style>
+  .projects {
+    max-width: 58rem;
+  }
+
+  .projects__list {
+    margin: 3rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .project {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr) minmax(7rem, 11rem);
+    grid-template-areas:
+      'planet body meta'
+      'planet links meta';
+    column-gap: 2rem;
+    row-gap: 1rem;
+    padding: 2.2rem 0;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .project:last-child {
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .project > :global(.planetoid) {
+    grid-area: planet;
+  }
+
+  .project__body {
+    grid-area: body;
+  }
+
+  .project__title {
+    font-size: var(--step-3);
+    font-weight: 300;
+    letter-spacing: -0.015em;
+    transition: color 0.3s ease;
+  }
+
+  .project:hover .project__title {
+    color: var(--layer-light);
+  }
+
+  .project__summary {
+    max-width: 54ch;
+    margin-top: 0.6rem;
+    color: var(--dust);
+  }
+
+  .project__meta {
+    grid-area: meta;
+    display: grid;
+    align-content: start;
+    gap: 0.3rem;
+    font-size: 0.92rem;
+    text-align: right;
+  }
+
+  .project__year {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .project__stack {
+    color: var(--dust);
+  }
+
+  .project__links {
+    grid-area: links;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.4rem;
+    font-size: 0.95rem;
+  }
+
+  @media (max-width: 759px) {
+    .project {
+      grid-template-columns: 3.25rem minmax(0, 1fr);
+      grid-template-areas:
+        'planet body'
+        '. meta'
+        '. links';
+      column-gap: 1.1rem;
+      row-gap: 0.75rem;
+    }
+
+    .project > :global(.planetoid) {
+      width: 3.25rem;
+    }
+
+    .project__meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.9rem;
+      text-align: left;
+    }
+  }
+</style>

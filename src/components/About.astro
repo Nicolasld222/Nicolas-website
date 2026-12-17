@@ -1,0 +1,82 @@
+---
+import { about, getLayer } from '../data/portfolio';
+import LayerSection from './LayerSection.astro';
+
+const layer = getLayer('sobre-mi');
+---
+
+<LayerSection layer={layer}>
+  <div class="about">
+    <h2 class="section-title" id="sobre-mi-titulo">{about.heading}</h2>
+    <p class="about__lead">{about.lead}</p>
+    <div class="about__body">
+      {about.body.map((paragraph) => <p>{paragraph}</p>)}
+    </div>
+    <h3 class="about__now-title">Ahora mismo</h3>
+    <dl class="about__now">
+      {
+        about.now.map((item) => (
+          <div>
+            <dt>{item.label}</dt>
+            <dd>{item.value}</dd>
+          </div>
+        ))
+      }
+    </dl>
+  </div>
+</LayerSection>
+
+<style>
+  .about {
+    max-width: 44rem;
+  }
+
+  .about__lead {
+    max-width: 28ch;
+    margin-top: 2rem;
+    font-size: var(--step-2);
+    font-weight: 300;
+    line-height: 1.3;
+  }
+
+  .about__body {
+    display: grid;
+    gap: 1.1rem;
+    max-width: 60ch;
+    margin-top: 2rem;
+    color: var(--dust);
+  }
+
+  .about__now-title {
+    margin-top: 3.5rem;
+    color: var(--layer-light);
+    font-size: 1rem;
+    font-weight: 500;
+  }
+
+  .about__now {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem;
+    margin-top: 1rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .about__now dt {
+    color: var(--dust);
+    font-size: 0.88rem;
+  }
+
+  .about__now dd {
+    margin-top: 0.3rem;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 759px) {
+    .about__now {
+      grid-template-columns: 1fr;
+      gap: 1.1rem;
+    }
+  }
+</style>

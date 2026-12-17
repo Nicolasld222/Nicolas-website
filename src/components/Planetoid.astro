@@ -1,0 +1,69 @@
+---
+/**
+ * Pequeño cuerpo celeste dibujado solo con CSS que representa cada proyecto.
+ * El tono viene de `tint` en los datos; la luz y los anillos salen del título.
+ */
+interface Props {
+  tint: number;
+  seed: string;
+}
+
+const { tint, seed } = Astro.props;
+let hash = 7;
+for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+const ringed = hash % 3 === 0;
+const lightX = 26 + (hash % 18);
+const lightY = 22 + ((hash >>> 5) % 16);
+---
+
+<span
+  class:list={['planetoid', { 'planetoid--ringed': ringed }]}
+  aria-hidden="true"
+  style={`--tint: ${tint}; --lx: ${lightX}%; --ly: ${lightY}%`}></span>
+
+<style>
+  .planetoid {
+    position: relative;
+    display: block;
+    width: 4.5rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at var(--lx) var(--ly), hsl(var(--tint) 60% 80% / 0.5), transparent 40%),
+      repeating-linear-gradient(
+        168deg,
+        hsl(var(--tint) 40% 50% / 0) 0 7%,
+        hsl(var(--tint) 45% 28% / 0.32) 7% 12%
+      ),
+      radial-gradient(
+        circle at var(--lx) var(--ly),
+        hsl(var(--tint) 45% 56%),
+        hsl(var(--tint) 50% 26%) 48%,
+        hsl(var(--tint) 55% 7%) 76%
+      );
+    box-shadow:
+      inset -0.7rem -0.8rem 1.4rem rgb(0 0 0 / 0.75),
+      0 0 1.6rem hsl(var(--tint) 80% 60% / 0.16);
+    transition:
+      transform 0.9s var(--ease-out),
+      filter 0.9s var(--ease-out);
+  }
+
+  .planetoid--ringed::after {
+    content: '';
+    position: absolute;
+    top: 42%;
+    left: -30%;
+    right: -30%;
+    height: 16%;
+    border: 1px solid hsl(var(--tint) 50% 75% / 0.55);
+    border-radius: 50%;
+    transform: rotate(-14deg);
+  }
+
+  :global(.project:hover) .planetoid,
+  :global(.project:focus-within) .planetoid {
+    filter: brightness(1.2);
+    transform: scale(1.06);
+  }
+</style>

@@ -1,0 +1,33 @@
+# dependencias y compilación
+node_modules/
+dist/
+.astro/
+
+# capturas de prueba (scripts/capturas.mjs)
+.capturas/
+
+# variables de entorno
+.env
+.env.*
+
+# sistema y editores
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+*.log
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# editores y herramientas
+.idea/
+*.tsbuildinfo
+npm-debug.log*
+
+# Claude Code: ajustes personales de cada máquina
+.claude/settings.local.json
+
+# despliegue (los crean las CLI de Vercel y Netlify)
+.vercel/
+.netlify/
