@@ -57,6 +57,7 @@ let distances: number[] = [];
 let lights: [number, number, number][] = [];
 let lastReadout = '';
 let lastLight = '';
+let lastGauge = '';
 let lastActive = -1;
 let frameRequested = false;
 
@@ -90,9 +91,17 @@ function update() {
   const t = position - from;
 
   // La distancia crece de forma exponencial entre capas: de km a años luz sin saltos
+  // La lectura vale exactamente la distancia de la capa mientras su sección está en pantalla
+  // (en las secciones altas, de que asoma su título a que se ve su final) y ±15 % alrededor
   const a = Math.log(distances[from] ?? 1);
   const b = Math.log(distances[to] ?? 1);
-  const readout = formatDistance(Math.exp(a + (b - a) * t));
+  const near = page.viewport * 0.15;
+  const last = page.sections[from];
+  const next = page.sections[to];
+  const start = last ? Math.max(last.center, last.top + last.height - page.viewport) + near : 0;
+  const end = next ? Math.min(next.center, next.top) - near : 0;
+  const k = end > start ? clamp((scrollY - start) / (end - start), 0, 1) : t;
+  const readout = formatDistance(Math.exp(a + (b - a) * k));
   if (readout !== lastReadout) {
     readouts.forEach((element) => (element.textContent = readout));
     lastReadout = readout;
@@ -105,6 +114,13 @@ function update() {
   if (light !== lastLight) {
     root.style.setProperty('--light', light);
     lastLight = light;
+  }
+
+  // El medidor y la lectura de la cabecera se apagan antes de que el disco llegue a su zona
+  const gauge = clamp((count - 1.65 - position) / 0.3, 0, 1).toFixed(2);
+  if (gauge !== lastGauge) {
+    root.style.setProperty('--gauge-opacity', gauge);
+    lastGauge = gauge;
   }
 
   root.style.setProperty('--descent', clamp(scrollY / page.maxScroll, 0, 1).toFixed(4));
@@ -203,7 +219,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => 
     const value = button.dataset.copy ?? '';
     try {
       await navigator.clipboard.writeText(value);
-      label.textContent = 'Correo copiado';
+      label.textContent = 'Copiado';
     } catch {
       // Sin permiso para el portapapeles: se muestra el correo para copiarlo a mano
       label.textContent = value;

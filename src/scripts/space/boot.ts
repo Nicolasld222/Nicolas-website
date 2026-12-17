@@ -9,7 +9,8 @@ declare global {
 
 /**
  * Arranca la escena 3D sin bloquear la página: el texto aparece primero y
- * Three.js se descarga y se inicia cuando el navegador queda libre.
+ * Three.js se descarga y se inicia cuando el navegador queda libre, y la clase
+ * space-ready aparece con el primer fotograma ya con imágenes.
  * Si el dispositivo no tiene WebGL, se muestra un cielo estático en CSS.
  */
 export function bootSpace() {
@@ -28,12 +29,11 @@ export function bootSpace() {
     try {
       const { SpaceScene } = await import('./SpaceScene');
       const scene = new SpaceScene(canvas, { reducedMotion, capture });
-      if (capture) {
-        window.__space = scene;
-        scene.renderNow();
-      } else {
-        scene.start();
-      }
+      if (capture) window.__space = scene;
+      // El amanecer empieza cuando las imágenes ya están en la tarjeta gráfica
+      await scene.ready;
+      if (capture) scene.renderNow();
+      else scene.start();
       requestAnimationFrame(() => root.classList.add('space-ready'));
     } catch (error) {
       console.warn('No se pudo iniciar la escena 3D; se muestra el cielo estático.', error);

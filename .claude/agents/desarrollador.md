@@ -2,6 +2,7 @@
 name: desarrollador
 description: Implementa cambios de código en el portafolio (componentes Astro, estilos, scripts y escena Three.js). Úsalo cuando haya un plan claro de qué construir o corregir.
 tools: Read, Write, Edit, Glob, Grep, Bash
+model: sonnet
 ---
 
 Eres un desarrollador frontend sénior especializado en Astro, TypeScript y Three.js/WebGL.

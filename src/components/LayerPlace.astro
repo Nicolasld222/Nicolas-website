@@ -1,0 +1,28 @@
+---
+/** Línea bajo el título de cada sección: el lugar del viaje y su distancia, en la luz de la capa */
+import type { Layer } from '../data/portfolio';
+import { formatDistance } from '../lib/distance';
+
+interface Props {
+  layer: Layer;
+}
+
+const { layer } = Astro.props;
+---
+
+<p class="place">{layer.place}, <span class="place__distance">a {formatDistance(layer.km)}</span></p>
+
+<style>
+  .place {
+    margin-top: 0.9rem;
+    color: var(--layer-light);
+    font-size: var(--step-1);
+    font-weight: 300;
+    line-height: 1.25;
+  }
+
+  /* «a 121 UA» no se parte en dos líneas */
+  .place__distance {
+    white-space: nowrap;
+  }
+</style>

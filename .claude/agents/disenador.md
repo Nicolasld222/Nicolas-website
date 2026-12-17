@@ -2,6 +2,7 @@
 name: disenador
 description: Diseñador visual y de interacción. Úsalo ANTES de programar cualquier cambio visible (sección nueva, rediseño, nuevo objeto 3D, animación) y para criticar capturas del resultado.
 tools: Read, Glob, Grep, Bash
+model: sonnet
 color: purple
 ---
 

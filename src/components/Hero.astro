@@ -3,38 +3,18 @@ import { getLayer, profile } from '../data/portfolio';
 import LayerSection from './LayerSection.astro';
 
 const layer = getLayer('inicio');
-const words = profile.name.split(' ');
-let letterIndex = 0;
 ---
 
-<LayerSection layer={layer} marker={false} class="layer--hero">
+<LayerSection layer={layer} class="layer--hero">
   <div class="hero">
-    <h1 class="hero__name" id="inicio-titulo">
-      <span class="visually-hidden">{profile.name}</span>
-      <span aria-hidden="true">
-        {
-          words.map((word, wordIndex) => (
-            <>
-              {wordIndex > 0 && ' '}
-              <span class="hero__word">
-                {[...word].map((letter) => (
-                  <span class="hero__letter" style={`--i: ${letterIndex++}`}>
-                    {letter}
-                  </span>
-                ))}
-              </span>
-            </>
-          ))
-        }
-      </span>
-    </h1>
-    <p class="hero__role hero__after" style="--d: 0">{profile.role}</p>
-    <p class="hero__intro hero__after" style="--d: 1">{profile.intro}</p>
-    <div class="hero__actions hero__after" style="--d: 2">
-      <a class="button button--primary" href="#sobre-mi">Empezar el descenso</a>
-      <a class="button button--ghost" href="#proyectos">Ver proyectos</a>
+    <h1 class="hero__name" id="inicio-titulo">{profile.name}</h1>
+    <p class="hero__role hero__after">{profile.role}</p>
+    <p class="hero__intro hero__after">{profile.intro}</p>
+    <div class="hero__actions hero__after">
+      <a class="button button--primary" href="#proyectos">Ver proyectos</a>
+      <a class="link hero__descend" href="#sobre-mi">Empezar el descenso</a>
     </div>
-    {profile.availability && <p class="hero__status hero__after" style="--d: 3">{profile.availability}</p>}
+    {profile.availability && <p class="hero__status hero__after">{profile.availability}</p>}
   </div>
 </LayerSection>
 
@@ -45,23 +25,14 @@ let letterIndex = 0;
 
   .hero__name {
     margin-left: -0.04em;
-    font-size: var(--step-5);
+    font-size: min(var(--step-5), 18vh, 15vw);
     font-weight: 300;
     letter-spacing: -0.035em;
     line-height: 0.92;
   }
 
-  .hero__word,
-  .hero__letter {
-    display: inline-block;
-  }
-
-  .hero__word {
-    white-space: nowrap;
-  }
-
   .hero__role {
-    margin-top: clamp(1.25rem, 3vh, 2rem);
+    margin-top: clamp(0.9rem, 3vh, 2rem);
     font-size: var(--step-2);
     line-height: 1.25;
   }
@@ -75,62 +46,51 @@ let letterIndex = 0;
   .hero__actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-top: 2rem;
+    align-items: center;
+    gap: 0.5rem 1.75rem;
+    margin-top: clamp(1.1rem, 3.5vh, 2rem);
+  }
+
+  .hero__descend {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
   }
 
   .hero__status {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    margin-top: 2.25rem;
+    margin-top: clamp(0.75rem, 2.6vh, 1.75rem);
     color: var(--dust);
-    font-size: 0.92rem;
+    font-size: 0.95rem;
   }
 
-  .hero__status::before {
-    content: '';
-    width: 0.45rem;
-    height: 0.45rem;
-    border-radius: 50%;
-    background: var(--layer-light);
-    box-shadow: 0 0 0.6rem var(--layer-light);
-  }
-
-  /* El único momento coreografiado: el nombre aparece con el amanecer orbital */
+  /* El único momento coreografiado: el nombre se enciende con el amanecer y el resto aparece a la vez */
   @media (prefers-reduced-motion: no-preference) {
-    :global(.js) .hero__letter {
-      animation: letter-in 1.6s var(--ease-out) both;
-      animation-delay: calc(0.55s + var(--i) * 60ms);
+    :global(.js) .hero__name {
+      animation: name-in 1.2s var(--ease-out) 0.4s both;
     }
 
     :global(.js) .hero__after {
-      animation: rise-in 1.2s var(--ease-out) both;
-      animation-delay: calc(1.35s + var(--d) * 140ms);
+      animation: after-in 0.8s var(--ease-out) 1s both;
     }
   }
 
-  @keyframes letter-in {
+  @keyframes name-in {
     from {
       opacity: 0;
-      transform: translateY(0.28em);
-      filter: blur(12px);
+      color: #5b6f95;
     }
     to {
       opacity: 1;
-      transform: none;
-      filter: blur(0);
+      color: var(--starlight);
     }
   }
 
-  @keyframes rise-in {
+  @keyframes after-in {
     from {
       opacity: 0;
-      transform: translateY(14px);
     }
     to {
       opacity: 1;
-      transform: none;
     }
   }
 </style>

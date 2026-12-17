@@ -22,7 +22,6 @@ const brightStars = starShadows(36, 13);
     <span class="space__stars" style={`box-shadow: ${smallStars}`}></span>
     <span class="space__stars space__stars--bright" style={`box-shadow: ${brightStars}`}></span>
   </div>
-  <div class="space__veil"></div>
 </div>
 
 <script>
@@ -81,18 +80,5 @@ const brightStars = starShadows(36, 13);
   .space__stars--bright {
     width: 2px;
     height: 2px;
-  }
-
-  /* Oscurece un poco el lado del texto para que se lea sobre cualquier fondo */
-  .space__veil {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, rgb(2 3 10 / 0.5) 0%, rgb(2 3 10 / 0.28) 34%, rgb(2 3 10 / 0) 62%);
-  }
-
-  @media (max-width: 759px) {
-    .space__veil {
-      background: rgb(2 3 10 / 0.3);
-    }
   }
 </style>

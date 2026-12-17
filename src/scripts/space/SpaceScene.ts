@@ -1,20 +1,22 @@
 import { ColorManagement, LinearSRGBColorSpace, MathUtils, PerspectiveCamera, Scene, WebGLRenderer, type DataTexture } from 'three';
-import { measurePage, clamp, type PageMetrics } from '../../lib/sections';
-import { createAsteroids } from './asteroids';
-import { createBackground } from './background';
+import { layerPosition, measurePage, type PageMetrics } from '../../lib/sections';
 import { createBlackHole } from './blackhole';
-import { createNebula } from './nebula';
+import { SUNRISE_SECONDS, createEarth } from './earth';
 import { createNoiseTexture } from './noise';
-import { createEarth, createMoon, createRingedPlanet } from './planets';
 import { detectQuality, type Quality } from './quality';
-import { createStars } from './stars';
+import { createSharedUniforms, type SharedUniforms } from './screen';
+import { createSky, type SkyView } from './sky';
+import { createNearStars, createStars } from './stars';
+import { createTextureSlots, disposeTextures, loadTextures, type TextureSlots } from './textures';
 import type { Frame, Placement, SpaceObject } from './types';
 
 /** Unidades de mundo que baja la cámara por cada pantalla de scroll */
 const UNITS_PER_SCREEN = 46;
-/** Campo de visión en reposo y máximo extra al hacer scroll rápido ("warp") */
-const BASE_FOV = 55;
-const WARP_FOV = 7;
+/** Campo de visión fijo, en grados */
+const FOV = 55;
+/** Giro máximo de la cámara con el ratón, en radianes (horizontal y vertical) */
+const MAX_YAW = (0.5 * Math.PI) / 180;
+const MAX_PITCH = (0.35 * Math.PI) / 180;
 
 export interface SpaceOptions {
   reducedMotion: boolean;
@@ -23,33 +25,45 @@ export interface SpaceOptions {
 }
 
 interface Entry {
+  kind: string;
   sectionIndex: number;
   item: SpaceObject;
 }
 
 export class SpaceScene {
+  /** Se cumple cuando las imágenes están cargadas, o han fallado (la escena sigue con negro) */
+  readonly ready: Promise<void>;
+
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
-  private readonly camera = new PerspectiveCamera(BASE_FOV, 1, 0.1, 4000);
+  private readonly camera = new PerspectiveCamera(FOV, 1, 0.1, 4000);
   private readonly quality: Quality;
   private readonly noise: DataTexture;
-  private readonly background: ReturnType<typeof createBackground>;
+  private readonly textures: TextureSlots = createTextureSlots();
+  private readonly shared: SharedUniforms = createSharedUniforms();
+  private readonly sky: ReturnType<typeof createSky>;
   private readonly stars: ReturnType<typeof createStars>;
+  private readonly nearStars: ReturnType<typeof createNearStars>;
   private readonly entries: Entry[] = [];
+  private readonly frame: Frame;
+  private readonly skyView: SkyView = { width: 1, foot: 0.2, aspect: 1, tanHalf: 0.52, compact: false };
   private page: PageMetrics;
 
   private frameId = 0;
   private lastTime = 0;
-  private time = 0;
   private cameraY = 0;
   private velocity = 0;
   private sunrise = 0;
-  private pointer = { x: 0, y: 0, targetX: 0, targetY: 0, lastMove: 0 };
+  private pointer = { x: 0, y: 0, targetX: 0, targetY: 0 };
+  /** Lo que había en pantalla en el último dibujo: si no cambia nada, no se vuelve a dibujar */
+  private drawn = { cameraY: 0, pointerX: 0, pointerY: 0, sunrise: -1, streak: 0 };
+  private dirty = true;
   private pixelRatio = 1;
   private pixelRatioCap = 2;
   private slowFrames = 0;
   private sampledFrames = 0;
-  private skipNext = false;
+  private busy = false;
+  private disposed = false;
   private resizeTimer = 0;
   private resizeObserver?: ResizeObserver;
   private readonly motionScale: number;
@@ -66,49 +80,57 @@ export class SpaceScene {
     this.motionScale = options.reducedMotion ? 0.35 : 1;
     this.sunrise = options.reducedMotion || options.capture ? 1 : 0;
 
+    // Sin antialias ni profundidad: los bordes se suavizan en los sombreadores
     this.renderer = new WebGLRenderer({
       canvas,
-      antialias: window.devicePixelRatio < 2,
+      antialias: false,
       alpha: false,
+      depth: false,
       stencil: false,
       powerPreference: 'high-performance',
       preserveDrawingBuffer: Boolean(options.capture),
     });
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
     this.renderer.setClearColor(0x02030a, 1);
+    this.frame = { camera: this.camera, reducedMotion: options.reducedMotion, sunrise: this.sunrise };
 
     this.noise = createNoiseTexture(256);
-    this.background = createBackground(this.noise);
-    this.stars = createStars(this.quality.stars);
-    this.scene.add(this.background.mesh, this.stars.object);
+    this.sky = createSky(this.shared, this.textures);
+    this.stars = createStars(this.shared, this.quality.stars);
+    // Sin movimiento reducido, unas estrellas cercanas dan la sensación de descenso
+    this.nearStars = createNearStars(this.shared, Math.round(this.quality.stars / 5));
+    this.nearStars.object.visible = !options.reducedMotion;
+    this.scene.add(this.sky.mesh, this.stars.object, this.nearStars.object);
 
     this.page = measurePage();
     this.page.sections.forEach((section, sectionIndex) => {
       const item = this.createObject(section.scene);
       if (!item) return;
-      this.entries.push({ sectionIndex, item });
+      this.entries.push({ kind: section.scene, sectionIndex, item });
       this.scene.add(item.object);
     });
 
+    this.ready = loadTextures(
+      this.renderer,
+      this.textures,
+      this.quality,
+      () => {
+        this.dirty = true;
+        this.wake();
+      },
+      () => this.disposed,
+    );
     this.resize();
     this.bindEvents();
   }
 
-  /** Cada tipo de sección tiene su objeto. Añade aquí los tuyos. */
+  /** Cada tipo de sección tiene su objeto; el cielo (`sky`) no lleva ninguno. Añade aquí los tuyos. */
   private createObject(kind: string): SpaceObject | null {
     switch (kind) {
       case 'planet':
-        return createEarth(this.quality);
-      case 'moon':
-        return createMoon(this.quality);
-      case 'asteroids':
-        return createAsteroids(this.quality.asteroids);
-      case 'ringed':
-        return createRingedPlanet(this.quality, this.noise);
-      case 'nebula':
-        return createNebula(this.noise, this.quality.nebulaClouds);
+        return createEarth(this.textures, this.shared);
       case 'blackhole':
-        return createBlackHole(this.noise);
+        return createBlackHole(this.noise, this.shared);
       default:
         return null;
     }
@@ -120,90 +142,90 @@ export class SpaceScene {
     this.frameId = requestAnimationFrame(this.loop);
   }
 
+  /** Reanuda el bucle si estaba parado */
+  private wake() {
+    if (!this.frameId && !document.hidden) this.start();
+  }
+
   stop() {
     cancelAnimationFrame(this.frameId);
     this.frameId = 0;
   }
 
-  /** Dibuja un fotograma con la cámara ya en su sitio (lo usan las pruebas automáticas) */
-  renderNow(options: { time?: number; velocity?: number } = {}) {
-    this.cameraY = this.targetCameraY();
-    this.velocity = options.velocity ?? 0;
-    this.time = options.time ?? this.time;
+  /**
+   * Dibuja un fotograma con la cámara ya en su sitio (lo usan las pruebas automáticas).
+   * Los datos de `options` se aceptan por compatibilidad: nada se anima con el tiempo.
+   */
+  renderNow(_options: { time?: number; velocity?: number } = {}) {
+    this.dirty = true;
     this.step(0, true);
     this.renderer.render(this.scene, this.camera);
   }
 
   private readonly loop = (now: number) => {
     this.frameId = requestAnimationFrame(this.loop);
-
-    // Si nada se mueve, se dibuja a la mitad de frecuencia para ahorrar batería
-    const idle = this.isIdle(now);
-    if (idle) {
-      this.skipNext = !this.skipNext;
-      if (this.skipNext) return;
-    }
     const delta = Math.min((now - this.lastTime) / 1000, 0.1);
     this.lastTime = now;
 
-    this.step(delta, false);
+    const changed = this.step(delta, false);
+    if (!changed) {
+      // Nada se mueve y nada depende del tiempo: se para hasta que el scroll, el ratón o el tamaño lo despierten
+      this.busy = false;
+      this.stop();
+      return;
+    }
     this.renderer.render(this.scene, this.camera);
-    if (!idle) this.adaptQuality(delta);
+    if (changed && this.busy) this.adaptQuality(delta);
+    this.busy = changed;
   };
 
   private targetCameraY() {
     return -(window.scrollY / window.innerHeight) * UNITS_PER_SCREEN * this.motionScale;
   }
 
+  /** Avanza la cámara y coloca los objetos. Devuelve false si lo que se ve sería idéntico al último dibujo */
   private step(delta: number, snap: boolean) {
-    const { camera, options } = this;
-    this.time += delta;
+    const { camera, pointer, drawn } = this;
 
     // Cámara: sigue al scroll con un pequeño amortiguado
     const previousY = this.cameraY;
     this.cameraY = snap ? this.targetCameraY() : MathUtils.damp(this.cameraY, this.targetCameraY(), 8, delta);
-    if (!snap && delta > 0) {
-      this.velocity = MathUtils.damp(this.velocity, (this.cameraY - previousY) / delta, 6, delta);
-    }
-    const speed = Math.abs(this.velocity);
+    this.velocity = snap ? 0 : delta > 0 ? MathUtils.damp(this.velocity, (this.cameraY - previousY) / delta, 6, delta) : this.velocity;
+    // Con scroll rápido las cercanas se estiran en estelas
+    const streak = this.options.reducedMotion ? 0 : Math.min(Math.max(Math.abs(this.velocity) - 9, 0) * 0.04, 9);
+    pointer.x = snap ? pointer.x : MathUtils.damp(pointer.x, pointer.targetX, 2.5, delta);
+    pointer.y = snap ? pointer.y : MathUtils.damp(pointer.y, pointer.targetY, 2.5, delta);
+    if (this.sunrise < 1) this.sunrise = Math.min(1, this.sunrise + delta / SUNRISE_SECONDS);
 
-    // Paralaje con el ratón
-    this.pointer.x = MathUtils.damp(this.pointer.x, this.pointer.targetX, 2.5, delta);
-    this.pointer.y = MathUtils.damp(this.pointer.y, this.pointer.targetY, 2.5, delta);
-    camera.position.set(this.pointer.x * 1.6, this.cameraY - this.pointer.y * 0.9, 0);
-    camera.rotation.set(-this.pointer.y * 0.012, -this.pointer.x * 0.02, 0);
+    const changed =
+      this.dirty ||
+      Math.abs(this.cameraY - drawn.cameraY) > 2e-4 ||
+      Math.abs(pointer.x - drawn.pointerX) > 1e-4 ||
+      Math.abs(pointer.y - drawn.pointerY) > 1e-4 ||
+      this.sunrise !== drawn.sunrise ||
+      Math.abs(streak - drawn.streak) > 1e-3;
+    if (!changed) return false;
+    this.dirty = false;
+    drawn.cameraY = this.cameraY;
+    drawn.pointerX = pointer.x;
+    drawn.pointerY = pointer.y;
+    drawn.sunrise = this.sunrise;
+    drawn.streak = streak;
 
-    // Al ir rápido, el campo de visión se abre un poco (sensación de velocidad)
-    const fov = BASE_FOV + (options.reducedMotion ? 0 : Math.min(speed * 0.03, WARP_FOV));
-    if (Math.abs(camera.fov - fov) > 0.01) {
-      camera.fov = fov;
-      camera.updateProjectionMatrix();
-    }
+    // El ratón solo gira la cámara un poco; no la desplaza
+    camera.position.set(0, this.cameraY, 0);
+    camera.rotation.set(-pointer.y * MAX_PITCH, -pointer.x * MAX_YAW, 0);
 
-    // Amanecer al cargar
-    if (this.sunrise < 1) this.sunrise = Math.min(1, this.sunrise + delta / 3.2);
-    const sunrise = 1 - Math.pow(1 - this.sunrise, 3);
-
-    // El cielo lejano usa la posición suavizada de la cámara para ir sincronizado con las estrellas
+    // El cielo usa la posición suavizada de la cámara, no el scroll: así va sincronizado con los demás cuerpos
     const screens = -this.cameraY / (UNITS_PER_SCREEN * this.motionScale);
-    const progress = clamp((screens * this.page.viewport) / this.page.maxScroll, 0, 1);
-    this.background.update(progress, screens);
-    const streak = options.reducedMotion ? 0 : Math.min(Math.max(speed - 9, 0) * 0.04, 9);
-    this.stars.update(camera.position.y, this.time, streak, options.reducedMotion ? 0 : 1);
+    const position = layerPosition(screens * this.page.viewport, this.page.sections);
+    const gain = this.sky.update(position, this.page.sections.length, this.skyView);
+    this.stars.setGain(gain);
+    this.nearStars.update(camera.position.y, streak);
 
-    const frame: Frame = {
-      time: this.time,
-      delta,
-      camera,
-      velocity: this.velocity,
-      reducedMotion: options.reducedMotion,
-      sunrise,
-    };
-    for (const entry of this.entries) entry.item.update?.(frame);
-  }
-
-  private isIdle(now: number) {
-    return Math.abs(this.velocity) < 0.25 && this.sunrise >= 1 && now - this.pointer.lastMove > 1500;
+    this.frame.sunrise = this.sunrise;
+    for (const { item } of this.entries) item.update?.(this.frame);
+    return true;
   }
 
   /** Si el dispositivo no llega a ~45 fps, baja la resolución del lienzo */
@@ -223,16 +245,23 @@ export class SpaceScene {
   private layout() {
     this.page = measurePage();
     const viewport = this.page.viewport;
-    const aspect = this.camera.aspect;
-    const tanHalf = Math.tan(MathUtils.degToRad(BASE_FOV / 2));
+    const { aspect, skyView } = { aspect: this.camera.aspect, skyView: this.skyView };
+    const tanHalf = Math.tan(MathUtils.degToRad(FOV / 2));
     const compact = aspect < 0.85;
+
+    skyView.width = window.innerWidth;
+    skyView.aspect = aspect;
+    skyView.tanHalf = tanHalf;
+    skyView.compact = compact;
+    // 7,5 rem (el pie de página en móvil) expresados en la escala de pantalla, de -1 a 1
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    skyView.foot = (2 * 7.5 * rem) / (this.canvas.clientHeight || window.innerHeight);
 
     for (const { sectionIndex, item } of this.entries) {
       const section = this.page.sections[sectionIndex];
       if (!section) continue;
       const placement: Placement = {
         anchorY: -(section.center / viewport) * UNITS_PER_SCREEN * this.motionScale,
-        spanY: (section.height / viewport) * UNITS_PER_SCREEN * this.motionScale,
         aspect,
         tanHalf,
         compact,
@@ -240,6 +269,8 @@ export class SpaceScene {
       };
       item.place(placement);
     }
+    this.stars.setSize(Math.max(this.pixelRatio, 1) * (compact ? 0.8 : 1));
+    this.nearStars.setView(tanHalf, aspect, (this.canvas.clientHeight || window.innerHeight) * this.pixelRatio / 2 / tanHalf, this.pixelRatio);
   }
 
   private resize() {
@@ -251,13 +282,10 @@ export class SpaceScene {
 
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-
-    const bufferHeight = height * this.pixelRatio;
-    const tanHalf = Math.tan(MathUtils.degToRad(BASE_FOV / 2));
-    const wrapTanHalf = Math.tan(MathUtils.degToRad((BASE_FOV + WARP_FOV) / 2));
-    this.background.resize(width * this.pixelRatio, bufferHeight);
-    this.stars.setView(wrapTanHalf, this.camera.aspect, bufferHeight / 2 / tanHalf, this.pixelRatio);
     this.layout();
+    // Cambiar el tamaño del lienzo lo borra: hay que dibujar de nuevo aunque todo esté quieto
+    this.dirty = true;
+    this.wake();
   }
 
   private readonly onResize = () => {
@@ -267,14 +295,20 @@ export class SpaceScene {
 
   private readonly onPointerMove = (event: PointerEvent) => {
     if (event.pointerType !== 'mouse') return;
+    this.wake();
     this.pointer.targetX = (event.clientX / window.innerWidth) * 2 - 1;
     this.pointer.targetY = (event.clientY / window.innerHeight) * 2 - 1;
-    this.pointer.lastMove = performance.now();
   };
+
+  private readonly onScroll = () => this.wake();
 
   private readonly onVisibility = () => {
     if (document.hidden) this.stop();
-    else this.start();
+    else {
+      // Al volver de una pestaña oculta el lienzo puede haberse borrado
+      this.dirty = true;
+      this.start();
+    }
   };
 
   private readonly onContextLost = (event: Event) => {
@@ -285,6 +319,7 @@ export class SpaceScene {
 
   private bindEvents() {
     window.addEventListener('resize', this.onResize);
+    window.addEventListener('scroll', this.onScroll, { passive: true });
     window.addEventListener('pointermove', this.onPointerMove, { passive: true });
     document.addEventListener('visibilitychange', this.onVisibility);
     this.canvas.addEventListener('webglcontextlost', this.onContextLost);
@@ -294,16 +329,21 @@ export class SpaceScene {
   }
 
   dispose() {
+    this.disposed = true;
     this.stop();
+    window.clearTimeout(this.resizeTimer);
     window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('scroll', this.onScroll);
     window.removeEventListener('pointermove', this.onPointerMove);
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
     this.resizeObserver?.disconnect();
     this.entries.forEach(({ item }) => item.dispose());
-    this.background.dispose();
+    this.sky.dispose();
     this.stars.dispose();
+    this.nearStars.dispose();
     this.noise.dispose();
+    disposeTextures(this.textures);
     this.renderer.dispose();
   }
 }

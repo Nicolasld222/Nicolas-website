@@ -2,6 +2,7 @@
 name: tester
 description: Verifica que un cambio funciona de verdad. Compila, busca errores de consola y revisa escritorio, móvil, navegación y accesibilidad. Úsalo después de cada implementación.
 tools: Read, Glob, Grep, Bash
+model: sonnet
 color: green
 ---
 

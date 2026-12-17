@@ -1,5 +1,6 @@
 ---
-import { contact, getLayer, profile } from '../data/portfolio';
+import { contact, credits, getLayer, profile } from '../data/portfolio';
+import LayerPlace from './LayerPlace.astro';
 import LayerSection from './LayerSection.astro';
 
 const layer = getLayer('contacto');
@@ -9,50 +10,46 @@ const year = new Date().getFullYear();
 <LayerSection layer={layer} class="layer--final">
   <div class="contact">
     <h2 class="contact__title" id="contacto-titulo">{contact.heading}</h2>
+    <LayerPlace layer={layer} />
     <p class="contact__text">{contact.text}</p>
     <div class="contact__reach">
       <a class="contact__email" href={`mailto:${profile.email}`}>{profile.email}</a>
-      <button class="button button--ghost contact__copy" type="button" data-copy={profile.email}>
-        <span data-copy-label aria-live="polite">Copiar correo</span>
+      <button class="link contact__copy" type="button" data-copy={profile.email}>
+        <span data-copy-label aria-live="polite">Copiar</span>
       </button>
-    </div>
-    <ul class="contact__socials">
+      <ul class="contact__socials">
       {
         profile.socials.map((social) => (
-          <li>
-            <a class="link" href={social.href} target="_blank" rel="noopener noreferrer">
-              {social.label}
-              <span class="visually-hidden"> (se abre en otra pestaña)</span>
-            </a>
-          </li>
+        <li>
+          <a class="link" href={social.href} target="_blank" rel="noopener noreferrer">
+            {social.label}
+            <span class="visually-hidden"> (se abre en otra pestaña)</span>
+          </a>
+        </li>
         ))
       }
     </ul>
+    </div>
   </div>
   <footer class="footer">
-    <p>© {year} {profile.name}. Hecho con Astro y Three.js.</p>
+    <p>© {year} {profile.name}</p>
     <a class="link" href="#inicio">Volver a la órbita</a>
+    <p class="footer__credits">{credits}</p>
   </footer>
 </LayerSection>
 
 <style>
-  .contact {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-  }
-
   .contact__title {
-    font-size: var(--step-5);
+    margin-left: -0.04em;
+    font-size: min(var(--step-5), 18vh, 15vw);
     font-weight: 300;
     letter-spacing: -0.035em;
     line-height: 0.95;
   }
 
   .contact__text {
-    max-width: 44ch;
-    margin-top: 1.5rem;
+    max-width: 36ch;
+    margin-top: 1.25rem;
     color: var(--dust);
   }
 
@@ -60,17 +57,22 @@ const year = new Date().getFullYear();
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    gap: 1rem 1.5rem;
-    margin-top: 2.25rem;
+    gap: 0.6rem 1.5rem;
+    margin-top: 1.9rem;
+  }
+
+  .contact__email,
+  .contact__copy {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
   }
 
   .contact__email {
     font-size: var(--step-2);
-    font-weight: 400;
     text-decoration: underline;
     text-decoration-thickness: 1px;
-    text-decoration-color: color-mix(in srgb, var(--layer-light) 60%, transparent);
+    text-decoration-color: var(--layer-light);
     text-underline-offset: 0.3em;
     transition: color 0.2s ease;
     overflow-wrap: anywhere;
@@ -80,30 +82,66 @@ const year = new Date().getFullYear();
     color: var(--layer-light);
   }
 
+  /* «Copiar» es un botón con aspecto de enlace */
   .contact__copy {
-    min-height: 2.6rem;
-    padding: 0.55rem 1.2rem;
-    font-size: 0.92rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 1rem;
+    cursor: pointer;
   }
 
   .contact__socials {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.5rem 1.75rem;
-    margin: 1.75rem 0 0;
+    gap: 0 1.75rem;
+    margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .contact__socials .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
   }
 
   .footer {
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0.5rem 2rem;
+    align-items: center;
+    gap: 0 2rem;
     margin-top: auto;
-    padding-top: 3rem;
+    padding-top: 2rem;
+    color: var(--starlight);
+    font-size: 0.9rem;
+  }
+
+  .footer .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font-size: 0.95rem;
+  }
+
+  .footer__credits {
+    flex-basis: 100%;
     color: var(--dust);
-    font-size: 0.88rem;
+    font-size: 0.875rem;
+  }
+
+  /* Pantallas bajas: menos aire para que todo quepa en una pantalla */
+  @media (max-height: 700px) {
+    .contact__text {
+      margin-top: 0.9rem;
+    }
+
+    .contact__reach {
+      margin-top: 1rem;
+    }
+
+    .footer {
+      padding-top: 0.75rem;
+    }
   }
 </style>

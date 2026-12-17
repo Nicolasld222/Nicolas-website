@@ -1,5 +1,6 @@
 ---
 import { about, getLayer } from '../data/portfolio';
+import LayerPlace from './LayerPlace.astro';
 import LayerSection from './LayerSection.astro';
 
 const layer = getLayer('sobre-mi');
@@ -8,6 +9,7 @@ const layer = getLayer('sobre-mi');
 <LayerSection layer={layer}>
   <div class="about">
     <h2 class="section-title" id="sobre-mi-titulo">{about.heading}</h2>
+    <LayerPlace layer={layer} />
     <p class="about__lead">{about.lead}</p>
     <div class="about__body">
       {about.body.map((paragraph) => <p>{paragraph}</p>)}
@@ -49,7 +51,7 @@ const layer = getLayer('sobre-mi');
 
   .about__now-title {
     margin-top: 3.5rem;
-    color: var(--layer-light);
+    color: var(--dust);
     font-size: 1rem;
     font-weight: 500;
   }

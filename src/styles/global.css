@@ -11,7 +11,7 @@
   --void: #02030a; /* el vacío */
   --starlight: #eef1f8; /* texto principal */
   --dust: #aab1c4; /* texto secundario */
-  --faint: #6f7790; /* texto terciario */
+  --faint: #8d95ad; /* texto terciario */
   --hairline: rgb(238 241 248 / 0.16);
 
   /* Luz de la capa en la que estás: ui.ts la va cambiando al bajar */
@@ -141,6 +141,8 @@ button {
 
 .skip-link:focus {
   transform: none;
+  outline: 2px solid var(--void);
+  outline-offset: -4px;
 }
 
 main {
@@ -170,14 +172,26 @@ main:focus {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding-bottom: clamp(2.75rem, 9vh, 6rem);
+  padding-bottom: clamp(1.75rem, 8vh, 6rem);
 }
 
 /* Última capa: el pie queda pegado al fondo */
 .layer--final {
   display: flex;
   flex-direction: column;
-  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  padding-top: clamp(5.5rem, 13vh, 8rem);
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+
+/* Pantallas bajas: la portada y Contacto recortan los márgenes verticales */
+@media (max-height: 700px) {
+  .layer--hero {
+    padding-top: 5rem;
+  }
+
+  .layer--final {
+    padding-top: 5rem;
+  }
 }
 
 .section-title {
@@ -187,8 +201,8 @@ main:focus {
 }
 
 .section-intro {
-  margin-top: 1.25rem;
-  max-width: 52ch;
+  margin-top: 1.1rem;
+  max-width: 46ch;
   color: var(--dust);
 }
 
@@ -220,15 +234,6 @@ main:focus {
 
 .button--primary:hover {
   background: var(--layer-light, var(--light));
-}
-
-.button--ghost {
-  background: rgb(2 3 10 / 0.35);
-  border-color: var(--hairline);
-}
-
-.button--ghost:hover {
-  border-color: var(--layer-light, var(--light));
 }
 
 .link {

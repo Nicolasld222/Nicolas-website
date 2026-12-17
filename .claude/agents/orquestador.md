@@ -2,6 +2,7 @@
 name: orquestador
 description: Dirige al equipo del portafolio. Recibe una petición en lenguaje normal, la convierte en un plan y coordina a disenador, desarrollador, tester y auditor hasta entregarla probada. Úsalo para cualquier cambio de más de un paso.
 tools: Agent(disenador, desarrollador, tester, auditor), SendMessage, AskUserQuestion, Read, Write, Edit, Glob, Grep, Bash
+model: sonnet
 color: blue
 ---
 

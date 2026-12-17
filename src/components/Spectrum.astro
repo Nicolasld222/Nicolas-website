@@ -1,0 +1,115 @@
+---
+/**
+ * Dibuja el espectro de un proyecto (SVG generado al compilar, sin JavaScript en el navegador).
+ * La placa sustituye a la captura y nombra las tecnologías; la tira va debajo de la captura.
+ */
+import { spectrum } from '../lib/spectrum';
+
+interface Props {
+  kind: 'strip' | 'plate';
+  project: { title: string; stack: string[] };
+  /** Posición del proyecto, del más reciente al más antiguo */
+  index: number;
+  count: number;
+  /** Placa de fondo de una captura vertical: recorta en vez de estirar y no rotula */
+  backdrop?: boolean;
+}
+
+const { kind, project, index, count, backdrop = false } = Astro.props;
+const id = `espectro-${backdrop ? 'f' : kind === 'strip' ? 't' : 'p'}${index}`;
+const drawing = spectrum(kind, project, index, count, id);
+const box = `0 0 ${drawing.width} ${drawing.height}`;
+const fade = drawing.fade ? drawing.gradients.find((gradient) => gradient.id === drawing.fade) : undefined;
+const labels = backdrop ? [] : (drawing.labels ?? []);
+const fit = kind === 'strip' ? 'none' : backdrop ? 'xMidYMid slice' : 'none';
+---
+
+<svg viewBox={box} preserveAspectRatio={fit} aria-hidden="true" focusable="false">
+  <defs>
+    {
+      drawing.gradients
+        .filter((gradient) => gradient !== fade)
+        .map((gradient) => (
+          <linearGradient id={gradient.id} gradientUnits="userSpaceOnUse" x1="0" x2={drawing.width}>
+            {gradient.stops.map((stop) => (
+              <stop offset={stop.offset} stop-color={stop.color} />
+            ))}
+          </linearGradient>
+        ))
+    }
+    {
+      fade && (
+        <>
+          <linearGradient id={fade.id}>
+            {fade.stops.map((stop) => (
+              <stop offset={stop.offset} stop-color={stop.color} stop-opacity={stop.opacity} />
+            ))}
+          </linearGradient>
+          <linearGradient id={`${fade.id}-v`} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stop-color="#000" />
+            <stop offset="0.2" stop-color="#000" stop-opacity="0" />
+            <stop offset="0.8" stop-color="#000" stop-opacity="0" />
+            <stop offset="1" stop-color="#000" />
+          </linearGradient>
+          <mask id={`${fade.id}-m`} maskUnits="userSpaceOnUse" x="0" y="0" width={drawing.width} height={drawing.height}>
+            <rect width={drawing.width} height={drawing.height} fill={`url(#${fade.id})`} />
+            <rect width={drawing.width} height={drawing.height} fill={`url(#${fade.id}-v)`} />
+          </mask>
+        </>
+      )
+    }
+  </defs>
+  {kind === 'strip' && <rect width={drawing.width} height={drawing.height} fill={drawing.base} />}
+  {drawing.fill && <rect width={drawing.width} height={drawing.height} fill={`url(#${drawing.fill})`} />}
+  {
+    fade && (
+      <g mask={`url(#${fade.id}-m)`} fill="none" stroke-width={drawing.strokeWidth}>
+        {drawing.arcs.map((arc) => (
+          <path d={arc.d} stroke={`url(#${arc.stroke})`} />
+        ))}
+        {drawing.lines.map((line) => <path d={line.d} fill={drawing.base} stroke="none" opacity={line.opacity} />)}
+      </g>
+    )
+  }
+  {!fade && drawing.lines.map((line) => <path d={line.d} fill={drawing.base} opacity={line.opacity} />)}
+</svg>
+{
+  labels.map((label) => (
+    <span
+      class:list={['label', { 'label--end': label.end, 'label--extra': label.rank >= 3 }]}
+      style={`left: ${label.x}%; top: ${label.y}%`}
+      aria-hidden="true"
+    >
+      {label.text}
+    </span>
+  ))
+}
+
+<style>
+  /* Nombre de la tecnología bajo su línea más fuerte, con una guía de 1 px */
+  .label {
+    position: absolute;
+    padding: 0.1rem 0 0.1rem 0.4rem;
+    border-left: 1px solid var(--dust);
+    color: var(--dust);
+    font-size: var(--step--1);
+    line-height: 1.1;
+    text-shadow: 0 0 0.5rem rgb(2 3 10 / 0.9);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .label--end {
+    padding: 0.1rem 0.4rem 0.1rem 0;
+    border-right: 1px solid var(--dust);
+    border-left: 0;
+    transform: translateX(-100%);
+  }
+
+  /* En móvil solo caben las tres más fuertes */
+  @media (max-width: 899px) {
+    .label--extra {
+      display: none;
+    }
+  }
+</style>

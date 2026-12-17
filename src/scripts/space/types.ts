@@ -4,8 +4,6 @@ import type { Object3D, PerspectiveCamera } from 'three';
 export interface Placement {
   /** Y del mundo en la que la sección queda centrada en pantalla */
   anchorY: number;
-  /** Altura, en unidades de mundo, que ocupa la sección */
-  spanY: number;
   /** Proporción ancho / alto de la pantalla */
   aspect: number;
   /** tan(fov / 2) de la cámara en reposo */
@@ -18,23 +16,19 @@ export interface Placement {
 
 /**
  * Presencia de un objeto según lo lejos que esté la cámara de su sección:
- * 1 dentro de la sección, 0 a partir de ~1 pantalla de distancia.
+ * 1 hasta `near` pantallas de distancia, 0 a partir de `far`.
  */
-export function presence(cameraY: number, anchorY: number, unitsPerScreen: number, near = 0.55, far = 1.15) {
+export function presence(cameraY: number, anchorY: number, unitsPerScreen: number, near: number, far: number) {
   const screens = Math.abs(cameraY - anchorY) / Math.max(unitsPerScreen, 1e-3);
   const t = Math.min(1, Math.max(0, (screens - near) / (far - near)));
   return 1 - t * t * (3 - 2 * t);
 }
 
-/** Datos de cada fotograma */
+/** Datos de cada fotograma que se dibuja */
 export interface Frame {
-  time: number;
-  delta: number;
   camera: PerspectiveCamera;
-  /** Velocidad vertical de la cámara en unidades por segundo (negativa al bajar) */
-  velocity: number;
   reducedMotion: boolean;
-  /** 0 → 1 durante el amanecer inicial */
+  /** 0 → 1, de forma lineal, durante el amanecer inicial */
   sunrise: number;
 }
 
@@ -43,15 +37,6 @@ export interface SpaceObject {
   place(placement: Placement): void;
   update?(frame: Frame): void;
   dispose(): void;
-}
-
-/** Convierte una posición de pantalla (-1…1) en coordenadas de mundo a cierta distancia de la cámara */
-export function screenToWorld(p: Placement, ndcX: number, ndcY: number, distance: number) {
-  return {
-    x: ndcX * p.tanHalf * p.aspect * distance,
-    y: p.anchorY + ndcY * p.tanHalf * distance,
-    z: -distance,
-  };
 }
 
 /** Generador pseudoaleatorio con semilla: el cielo sale igual en cada visita */

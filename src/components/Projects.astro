@@ -1,56 +1,111 @@
 ---
+import { Picture } from 'astro:assets';
 import { getLayer, projects, projectsIntro } from '../data/portfolio';
+import LayerPlace from './LayerPlace.astro';
 import LayerSection from './LayerSection.astro';
-import Planetoid from './Planetoid.astro';
+import Spectrum from './Spectrum.astro';
 
 const layer = getLayer('proyectos');
+
+// Capturas de src/assets/proyectos/, por nombre de archivo
+const files = import.meta.glob<{ default: ImageMetadata }>('../assets/proyectos/*.{png,jpg,jpeg,webp,avif}', {
+  eager: true,
+});
+const captures = new Map(Object.entries(files).map(([path, module]) => [path.split('/').pop() ?? path, module.default]));
+
+// Del más reciente al más antiguo, sin tocar los datos
+const ordered = [...projects].sort((a, b) => b.year - a.year);
+
+const items = ordered.map((project, index) => {
+  let capture: ImageMetadata | undefined;
+  if (project.image) {
+    capture = captures.get(project.image.file);
+    if (!capture) {
+      throw new Error(
+        `Falta la imagen «${project.image.file}» del proyecto «${project.title}». ` +
+          'Guárdala en src/assets/proyectos/ (png, jpg, webp o avif) o quita el campo image en src/data/portfolio.ts.',
+      );
+    }
+  }
+  const href = project.demo ?? project.code;
+  // Una captura más alta que ancha se enseña como app
+  const app = capture ? capture.height > capture.width : false;
+  return { project, index, capture, app, href };
+});
 ---
 
 <LayerSection layer={layer}>
   <div class="projects">
     <h2 class="section-title" id="proyectos-titulo">Proyectos</h2>
+    <LayerPlace layer={layer} />
     <p class="section-intro">{projectsIntro}</p>
     <ul class="projects__list">
       {
-        projects.map((project) => (
-          <li class="project">
-            <Planetoid tint={project.tint} seed={project.title} />
-            <div class="project__body">
+        items.map(({ project, index, capture, app, href }) => (
+          <li class:list={['project', { 'project--linked': Boolean(href) }]} style={`--i: ${index}`}>
+            <div class="project__text">
               <h3 class="project__title">{project.title}</h3>
               <p class="project__summary">{project.summary}</p>
+              <dl class="project__meta">
+                <div>
+                  <dt class="visually-hidden">Año</dt>
+                  <dd class="project__year">{project.year}</dd>
+                </div>
+                <div>
+                  <dt class="visually-hidden">Tecnologías</dt>
+                  <dd class="project__stack">{project.stack.join(', ')}</dd>
+                </div>
+              </dl>
+              {(project.demo || project.code) && (
+                <p class="project__links">
+                  {project.demo && (
+                    <a class="link" href={project.demo} target="_blank" rel="noopener noreferrer">
+                      Ver sitio
+                      <span class="visually-hidden"> de {project.title} (se abre en otra pestaña)</span>
+                    </a>
+                  )}
+                  {project.code && (
+                    <a class="link" href={project.code} target="_blank" rel="noopener noreferrer">
+                      Ver código
+                      <span class="visually-hidden"> de {project.title} (se abre en otra pestaña)</span>
+                    </a>
+                  )}
+                </p>
+              )}
             </div>
-            <dl class="project__meta">
-              <div>
-                <dt class="visually-hidden">Año</dt>
-                <dd class="project__year">{project.year}</dd>
-              </div>
-              <div>
-                <dt class="visually-hidden">Tecnologías</dt>
-                <dd class="project__stack">{project.stack.join(', ')}</dd>
-              </div>
-            </dl>
-            {(project.demo || project.code) && (
-              <p class="project__links">
-                {project.demo && (
-                  <a class="link" href={project.demo} target="_blank" rel="noopener noreferrer">
-                    Ver sitio
-                    <span class="visually-hidden">
-                      {' '}
-                      de {project.title} (se abre en otra pestaña)
-                    </span>
-                  </a>
+            <figure class:list={['project__window', { 'project__window--strip': capture && !app }]}>
+              <div class:list={['project__frame', { 'project__frame--app': app, 'project__frame--plate': !capture }]}>
+                {!capture && <Spectrum kind="plate" project={project} index={index} count={items.length} />}
+                {app && (
+                  <span class="project__backdrop">
+                    <Spectrum kind="plate" project={project} index={index} count={items.length} backdrop />
+                  </span>
                 )}
-                {project.code && (
-                  <a class="link" href={project.code} target="_blank" rel="noopener noreferrer">
-                    Ver código
-                    <span class="visually-hidden">
-                      {' '}
-                      de {project.title} (se abre en otra pestaña)
-                    </span>
-                  </a>
+                {capture && project.image && (
+                  <Picture
+                    src={capture}
+                    alt={project.image.alt}
+                    formats={['avif', 'webp']}
+                    fallbackFormat="png"
+                    widths={app ? [360, 720] : [480, 800, 1200, 1600]}
+                    sizes={
+                      app
+                        ? '(min-width: 900px) 20rem, 60vw'
+                        : '(min-width: 1440px) 44rem, (min-width: 1240px) calc(90vw - 35rem), (min-width: 900px) calc(90vw - 24rem), 100vw'
+                    }
+                    loading="lazy"
+                    decoding="async"
+                    class="project__image"
+                  />
                 )}
-              </p>
-            )}
+                {href && <a class="project__cover" href={href} target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true" />}
+              </div>
+              {capture && !app && (
+                <div class="project__strip">
+                  <Spectrum kind="strip" project={project} index={index} count={items.length} />
+                </div>
+              )}
+            </figure>
           </li>
         ))
       }
@@ -59,38 +114,32 @@ const layer = getLayer('proyectos');
 </LayerSection>
 
 <style>
-  .projects {
-    max-width: 58rem;
-  }
-
   .projects__list {
-    margin: 3rem 0 0;
+    display: grid;
+    gap: 6rem;
+    max-width: 68rem;
+    margin: 4.5rem 0 0;
     padding: 0;
     list-style: none;
   }
 
+  /* Desde 1240 px el medidor ocupa el borde derecho */
+  @media (min-width: 1240px) {
+    .projects__list {
+      max-width: min(68rem, 100vw - 2 * var(--gutter) - 11rem);
+    }
+  }
+
   .project {
     display: grid;
-    grid-template-columns: 4.5rem minmax(0, 1fr) minmax(7rem, 11rem);
-    grid-template-areas:
-      'planet body meta'
-      'planet links meta';
+    grid-template-columns: 22rem minmax(0, 1fr);
     column-gap: 2rem;
-    row-gap: 1rem;
-    padding: 2.2rem 0;
-    border-top: 1px solid var(--hairline);
+    align-items: start;
   }
 
-  .project:last-child {
-    border-bottom: 1px solid var(--hairline);
-  }
-
-  .project > :global(.planetoid) {
-    grid-area: planet;
-  }
-
-  .project__body {
-    grid-area: body;
+  .project__text {
+    grid-column: 1;
+    grid-row: 1;
   }
 
   .project__title {
@@ -100,26 +149,20 @@ const layer = getLayer('proyectos');
     transition: color 0.3s ease;
   }
 
-  .project:hover .project__title {
-    color: var(--layer-light);
-  }
-
   .project__summary {
-    max-width: 54ch;
-    margin-top: 0.6rem;
+    max-width: 34ch;
+    margin-top: 0.8rem;
     color: var(--dust);
   }
 
   .project__meta {
-    grid-area: meta;
-    display: grid;
-    align-content: start;
-    gap: 0.3rem;
-    font-size: 0.92rem;
-    text-align: right;
+    margin-top: 1.1rem;
+    font-size: 0.95rem;
+    line-height: 1.5;
   }
 
   .project__year {
+    color: var(--starlight);
     font-variant-numeric: tabular-nums;
   }
 
@@ -128,33 +171,198 @@ const layer = getLayer('proyectos');
   }
 
   .project__links {
-    grid-area: links;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem 1.4rem;
-    font-size: 0.95rem;
+    gap: 0 1.75rem;
+    margin-top: 0.6rem;
   }
 
-  @media (max-width: 759px) {
+  .project__links .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .project__links .link:focus-visible {
+    outline-offset: 3px;
+  }
+
+  /* La ventana de la derecha: cada una un poco más estrecha, siempre pegada al mismo borde */
+  .project__window {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    width: max(64%, calc(100% - var(--i) * 9%));
+    margin: 0;
+  }
+
+  .project__frame {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border-radius: 3px;
+    background: #05070f;
+    outline: 1px solid rgb(238 241 248 / 0.14);
+    outline-offset: -1px;
+    transition: outline-color 0.3s ease;
+  }
+
+  .project__window--strip .project__frame {
+    border-radius: 3px 3px 0 0;
+  }
+
+  /* Sin captura: una banda de espectro sin fondo ni marco, que se disuelve en el cielo */
+  .project__frame--plate {
+    aspect-ratio: 3 / 1;
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+    outline: 0;
+  }
+
+  .project__frame > :global(svg) {
+    width: 100%;
+    height: 100%;
+    opacity: 0.9;
+    transition: opacity 0.3s ease;
+  }
+
+  .project__frame :global(.project__image) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    filter: brightness(0.86);
+    transition: filter 0.3s ease;
+  }
+
+  /* Captura vertical: ocupa el 88 % del alto sobre su propia placa */
+  .project__frame--app :global(.project__image) {
+    position: absolute;
+    top: 6%;
+    left: 50%;
+    width: auto;
+    height: 88%;
+    translate: -50%;
+    border-radius: 0.9rem;
+  }
+
+  .project__backdrop {
+    position: absolute;
+    inset: 0;
+    opacity: 0.45;
+  }
+
+  .project__backdrop :global(svg) {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Enlace vacío para el ratón: el teclado usa los enlaces de texto */
+  .project__cover {
+    position: absolute;
+    inset: 0;
+  }
+
+  .project__strip {
+    height: 8px;
+    margin-top: 2px;
+    overflow: hidden;
+    border-radius: 0 0 3px 3px;
+    opacity: 0.85;
+    transform-origin: top;
+    transition:
+      transform 0.3s ease,
+      opacity 0.3s ease;
+  }
+
+  .project__strip :global(svg) {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Hover de fila y foco de teclado encienden lo mismo; sin enlaces no hay estados */
+  .project--linked:is(:hover, :focus-within) .project__title {
+    color: var(--layer-light);
+  }
+
+  .project--linked:is(:hover, :focus-within) .project__frame {
+    outline-color: var(--layer-light);
+  }
+
+  .project--linked:is(:hover, :focus-within) .project__frame > :global(svg) {
+    opacity: 1;
+  }
+
+  .project--linked:is(:hover, :focus-within) :global(.project__image) {
+    filter: none;
+  }
+
+  .project--linked:is(:hover, :focus-within) .project__strip {
+    opacity: 1;
+    transform: scaleY(1.75);
+  }
+
+  .project__frame:active :global(.project__image) {
+    filter: brightness(0.95);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .project__title,
+    .project__frame,
+    .project__frame > :global(svg),
+    .project__frame :global(.project__image),
+    .project__strip {
+      transition: none;
+    }
+  }
+
+  @media (max-width: 899px) {
+    .projects__list {
+      gap: 4rem;
+      margin-top: 3rem;
+      max-width: none;
+    }
+
     .project {
-      grid-template-columns: 3.25rem minmax(0, 1fr);
-      grid-template-areas:
-        'planet body'
-        '. meta'
-        '. links';
-      column-gap: 1.1rem;
-      row-gap: 0.75rem;
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 1.4rem;
     }
 
-    .project > :global(.planetoid) {
-      width: 3.25rem;
+    .project__text {
+      grid-column: 1;
+      grid-row: 2;
     }
 
-    .project__meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.25rem 0.9rem;
-      text-align: left;
+    .project__summary {
+      max-width: none;
+    }
+
+    /* Primero la ventana: todas al ancho del texto y la primera a sangre */
+    .project__window {
+      grid-column: 1;
+      grid-row: 1;
+      justify-self: stretch;
+      width: 100%;
+    }
+
+    .project:first-child .project__window {
+      margin-inline: calc(var(--gutter) * -1);
+      width: auto;
+    }
+
+    .project__frame--plate {
+      aspect-ratio: 39 / 15;
+    }
+
+    .project:first-child .project__frame {
+      border-radius: 0;
+      outline: 0;
+    }
+
+    .project:first-child .project__window--strip .project__frame {
+      border-radius: 0;
     }
   }
 </style>

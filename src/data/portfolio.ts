@@ -56,38 +56,37 @@ export function getLayer(id: string): Layer {
 export const home = { lat: 11, lon: -73 };
 
 export const profile = {
-  name: 'Tu Nombre',
-  role: 'Desarrollo web e interfaces interactivas',
+  name: 'Nicolas Londoño Diaz',
+  role: 'Desarrollo web full stack',
   intro:
-    'Diseño y programo sitios rápidos, accesibles y cuidados al detalle. Baja para recorrer mi trabajo: cada sección está más lejos de la Tierra que la anterior.',
+    'Desarrollo aplicaciones web con PHP, Laravel, Java y React, y automatizo lo que se pueda automatizar. Baja para recorrer mi trabajo: cada sección está más lejos de la Tierra que la anterior.',
   /** Déjalo vacío ('') para ocultarlo */
-  availability: 'Disponible para proyectos nuevos',
-  email: 'hola@tudominio.com',
-  socials: [
-    { label: 'GitHub', href: 'https://github.com/tu-usuario' },
-    { label: 'LinkedIn', href: 'https://www.linkedin.com/in/tu-usuario/' },
-    { label: 'Instagram', href: 'https://www.instagram.com/tu-usuario/' },
-  ],
+  availability: 'Disponible para nuevas oportunidades',
+  email: 'nicolaslondia@gmail.com',
+  socials: [{ label: 'GitHub', href: 'https://github.com/Nicolasld222' }],
 };
 
+/** Línea de créditos del pie */
+export const credits = 'Cielo y Tierra: imágenes de NASA y ESA/Gaia';
+
 export const seo = {
-  title: 'Tu Nombre | Portafolio',
+  title: 'Nicolas Londoño Diaz | Desarrollador web',
   description:
-    'Portafolio de Tu Nombre: desarrollo web, interfaces y experiencias interactivas. Proyectos, stack, trayectoria y contacto.',
+    'Portafolio de Nicolas Londoño Diaz, desarrollador web full stack en Armenia, Colombia: PHP, Laravel, Java, React y Docker. Proyectos, stack, trayectoria y contacto.',
 };
 
 export const about = {
   heading: 'Sobre mí',
-  lead: 'Me dedico al desarrollo web con foco en interfaces: convierto ideas complejas en experiencias claras, rápidas y memorables.',
+  lead: 'Soy desarrollador web en Armenia, Quindío. Construyo aplicaciones completas, de la base de datos a la interfaz.',
   // Dos o tres párrafos cortos: cómo empezaste, qué te mueve y qué te diferencia.
   body: [
-    'Empecé haciendo páginas para amigos y terminé enamorado de los detalles: una animación que explica algo, un formulario que no frustra, una página que carga antes de que parpadees.',
-    'Hoy trabajo entre el diseño y el código. Me gusta entrar pronto en los proyectos, entender el problema y construir la solución completa, de la maqueta a producción.',
+    'Estudié Análisis y Desarrollo de Software en el SENA y trabajé durante un año y medio en equipo en Ubik, una plataforma de reservas. Después trabajé como desarrollador en Colchones Happy Sleep, con PHP y Laravel.',
+    'Mi herramienta principal es Laravel, y me muevo con comodidad en Java, Spring Boot, React y Go. Aprendo ciberseguridad por mi cuenta y construyo herramientas personales de automatización.',
   ],
   now: [
-    { label: 'Aprendiendo', value: 'Shaders y gráficos 3D para la web' },
-    { label: 'Construyendo', value: 'Este portafolio, capa por capa' },
-    { label: 'Buscando', value: 'Equipos donde el detalle importe' },
+    { label: 'Aprendiendo', value: 'Ciberseguridad y buenas prácticas en aplicaciones web' },
+    { label: 'Construyendo', value: 'ClipFactory, mi herramienta de automatización de video' },
+    { label: 'Buscando', value: 'Un equipo donde seguir creciendo como desarrollador' },
   ],
 };
 
@@ -100,47 +99,31 @@ export interface Project {
   /** Enlaces opcionales: bórralos si no aplican */
   demo?: string;
   code?: string;
-  /** Tono (0–360) del planetoide que representa al proyecto */
-  tint: number;
+  /**
+   * Captura del proyecto. Guarda el archivo en src/assets/proyectos/ y escribe aquí su nombre.
+   * De escritorio, 1600 × 1000 o más, sin el marco del navegador; si es vertical, se enseña como app.
+   * Sin imagen se dibuja el espectro del proyecto.
+   */
+  image?: { file: string; alt: string };
 }
 
 export const projectsIntro =
-  'Una selección de trabajos recientes. Cada uno resolvió un problema concreto para alguien concreto.';
+  'Mirar más lejos es mirar más atrás: primero, lo más reciente. Cada proyecto deja su espectro; las líneas oscuras son las tecnologías que usa.';
 
 export const projects: Project[] = [
   {
-    title: 'Orión',
+    title: 'ClipFactory',
     year: 2026,
-    summary: 'Plataforma de reservas para estudios creativos: agenda, pagos y recordatorios en un solo lugar. Redujo a la mitad las citas perdidas.',
-    stack: ['Astro', 'TypeScript', 'Supabase'],
-    demo: 'https://example.com',
-    code: 'https://github.com/tu-usuario/orion',
-    tint: 28,
+    summary:
+      'Proyecto personal que recorta clips de Twitch y Kick a formato vertical 1080x1920 y los publica solo en YouTube y Meta. Corre en Docker, en Windows y en un servidor propio.',
+    stack: ['Go', 'ffmpeg', 'SQLite', 'Docker'],
   },
   {
-    title: 'Vega',
+    title: 'Ubik',
     year: 2025,
-    summary: 'Panel de analítica en tiempo real para una tienda en línea, con alertas cuando cae la conversión.',
-    stack: ['React', 'D3', 'Node.js'],
-    demo: 'https://example.com',
-    tint: 205,
-  },
-  {
-    title: 'Lyra',
-    year: 2025,
-    summary: 'Sitio de lanzamiento con un producto en 3D que se puede girar y personalizar desde el navegador.',
-    stack: ['Three.js', 'WebGL', 'Blender'],
-    demo: 'https://example.com',
-    code: 'https://github.com/tu-usuario/lyra',
-    tint: 285,
-  },
-  {
-    title: 'Atlas',
-    year: 2024,
-    summary: 'App de rutas de senderismo que funciona sin conexión y comparte el recorrido en vivo con tus contactos.',
-    stack: ['React Native', 'Expo', 'Mapbox'],
-    code: 'https://github.com/tu-usuario/atlas',
-    tint: 150,
+    summary:
+      'Plataforma web para descubrir moteles, gestionar habitaciones y reservar. Proyecto de formación del SENA, hecho en equipo durante año y medio. Me encargué de servicios REST, autenticación con JWT y parte de la interfaz.',
+    stack: ['Java', 'Spring Boot', 'PostgreSQL', 'React', 'Tailwind CSS', 'Docker'],
   },
 ];
 
@@ -150,12 +133,12 @@ export interface SkillGroup {
   items: string[];
 }
 
-export const skillsIntro = 'Las herramientas con las que trabajo a diario, agrupadas como constelaciones.';
+export const skillsIntro = 'Las herramientas con las que trabajo, agrupadas como constelaciones.';
 
 export const skills: SkillGroup[] = [
-  { name: 'Interfaces', note: 'Lo que ve y toca la gente.', items: ['HTML', 'CSS', 'JavaScript', 'TypeScript', 'React', 'Astro'] },
-  { name: 'Movimiento y 3D', note: 'Para que las ideas se entiendan al verlas.', items: ['Three.js', 'WebGL', 'GLSL', 'Blender', 'Figma'] },
-  { name: 'Servidor y flujo', note: 'Lo que sostiene todo lo demás.', items: ['Node.js', 'SQL', 'Git', 'Testing', 'Vercel'] },
+  { name: 'Servidor', note: 'Donde vive la lógica.', items: ['PHP', 'Laravel', 'Java', 'Spring Boot', 'Go'] },
+  { name: 'Interfaces', note: 'Lo que ve y toca la gente.', items: ['JavaScript', 'TypeScript', 'React', 'Angular', 'Tailwind CSS'] },
+  { name: 'Datos y flujo', note: 'Lo que sostiene todo lo demás.', items: ['MySQL', 'PostgreSQL', 'APIs REST', 'Git', 'Docker'] },
 ];
 
 export interface ExperienceItem {
@@ -167,26 +150,27 @@ export interface ExperienceItem {
 
 export const experience: ExperienceItem[] = [
   {
-    period: '2024 – hoy',
-    role: 'Desarrollo frontend',
-    org: 'Estudio Nébula',
-    summary: 'Construyo interfaces para clientes de comercio y cultura. Lideré la migración a Astro, que redujo el tiempo de carga a la mitad.',
+    period: 'Abril 2026 – Octubre 2026',
+    role: 'Desarrollador web',
+    org: 'Colchones Happy Sleep, Armenia',
+    summary:
+      'Contrato de aprendizaje. Desarrollé y mantuve funciones web con PHP y Laravel, diseñé bases de datos en MySQL y PostgreSQL, y conecté sistemas internos con APIs REST.',
   },
   {
-    period: '2022 – 2024',
-    role: 'Desarrollo web independiente',
-    org: 'Clientes propios',
-    summary: 'Sitios y tiendas para pequeños negocios: diseño, desarrollo y mantenimiento, de principio a fin.',
+    period: '2025 – 2026',
+    role: 'Tecnólogo en Análisis y Desarrollo de Software',
+    org: 'SENA, Armenia',
+    summary: 'Formación con Ubik como proyecto final, trabajando en equipo con Git. Cursos de OpenCode y Claude Code.',
   },
   {
-    period: '2021',
-    role: 'Formación en desarrollo web',
-    org: 'Tu universidad o bootcamp',
-    summary: 'Fundamentos de programación, bases de datos y diseño de interfaces. Aquí empezó el viaje.',
+    period: '2022',
+    role: 'Bachiller',
+    org: 'Institución Educativa CASD, Armenia',
+    summary: 'Terminé el bachillerato y empecé a programar.',
   },
 ];
 
 export const contact = {
   heading: '¿Hablamos?',
-  text: 'Escríbeme si tienes un proyecto, una idea a medio formar o una oferta de trabajo. Respondo en menos de dos días.',
+  text: 'Escríbeme si tienes un proyecto, una idea a medio formar o una oferta de trabajo. Estoy en Armenia, Quindío, y trabajo en remoto.',
 };

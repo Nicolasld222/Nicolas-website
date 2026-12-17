@@ -2,11 +2,15 @@
 import { layers, profile } from '../data/portfolio';
 import { formatDistance } from '../lib/distance';
 
+const start = formatDistance(layers[0]?.km ?? 0);
 const sections = layers.filter((layer) => layer.id !== 'inicio');
 ---
 
 <header class="header">
-  <a class="header__home" href="#inicio">{profile.name}</a>
+  <div class="header__id">
+    <a class="header__home" href="#inicio">{profile.name}</a>
+    <span class="header__readout" aria-hidden="true" data-depth-readout>{start}</span>
+  </div>
   <nav class="header__nav" aria-label="Secciones">
     <ul>
       {
@@ -55,16 +59,23 @@ const sections = layers.filter((layer) => layer.id !== 'inicio');
     align-items: center;
     justify-content: space-between;
     gap: 2rem;
-    padding: max(1.1rem, env(safe-area-inset-top)) var(--gutter) 1.1rem;
+    padding: max(0.9rem, env(safe-area-inset-top)) var(--gutter) 0.9rem;
     text-shadow: 0 0 1rem rgb(2 3 10 / 0.9);
   }
 
   .header::before {
     content: '';
     position: absolute;
-    inset: 0 0 -3rem;
+    inset: 0 0 -96px;
     z-index: -1;
-    background: linear-gradient(rgb(2 3 10 / 0.94) 0%, rgb(2 3 10 / 0.75) 55%, rgb(2 3 10 / 0));
+    background: linear-gradient(
+      rgb(2 3 10),
+      rgb(2 3 10) calc(100% - 96px),
+      rgb(2 3 10 / 0.84) calc(100% - 72px),
+      rgb(2 3 10 / 0.5) calc(100% - 48px),
+      rgb(2 3 10 / 0.16) calc(100% - 24px),
+      rgb(2 3 10 / 0)
+    );
     opacity: 0;
     transition: opacity 0.4s ease;
     pointer-events: none;
@@ -74,11 +85,51 @@ const sections = layers.filter((layer) => layer.id !== 'inicio');
     opacity: 1;
   }
 
+  /*
+   * Nombre y distancia en una sola fila de 44 px: si la distancia no cabe, pasa a una
+   * segunda fila que queda recortada, así nunca se corta ni se parte en dos líneas.
+   */
+  .header__id {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.5rem 0.9rem;
+    height: 2.75rem;
+    min-width: 0;
+    margin-left: -0.5rem;
+    overflow: hidden;
+  }
+
   .header__home {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-left: 0.5rem;
     font-size: 1.05rem;
     font-weight: 500;
     letter-spacing: 0.01em;
     text-decoration: none;
+    white-space: nowrap;
+  }
+
+  /* El foco queda dentro de la caja: la fila recorta lo que sobresale */
+  .header__home:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .header__readout {
+    color: var(--dust);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    opacity: var(--gauge-opacity, 1);
+  }
+
+  @media (min-width: 1240px) {
+    .header__readout {
+      display: none;
+    }
   }
 
   .header__nav ul {
@@ -90,6 +141,9 @@ const sections = layers.filter((layer) => layer.id !== 'inicio');
   }
 
   .header__nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
     color: var(--dust);
     font-size: 0.98rem;
     text-decoration: none;
@@ -111,7 +165,7 @@ const sections = layers.filter((layer) => layer.id !== 'inicio');
   .header__menu {
     display: none;
     align-items: center;
-    min-height: 2.5rem;
+    min-height: 2.75rem;
     padding: 0.45rem 1.1rem;
     border: 1px solid var(--hairline);
     border-radius: 999px;

@@ -19,7 +19,6 @@ const start = formatDistance(layers[0]?.km ?? 0);
         </span>
       ))
     }
-    <span class="gauge__probe"></span>
   </div>
   <p class="gauge__readout">
     <span class="gauge__caption">Distancia a la Tierra</span>
@@ -27,21 +26,18 @@ const start = formatDistance(layers[0]?.km ?? 0);
   </p>
 </div>
 
-<p class="readout" aria-hidden="true">
-  <span data-depth-readout>{start}</span>
-</p>
-
 <style>
   .gauge {
     position: fixed;
     z-index: 5;
-    top: 17vh;
+    top: 27vh;
     bottom: 8vh;
     right: clamp(1.5rem, 3vw, 3rem);
     width: 10.5rem;
     display: none;
     grid-template-rows: 1fr auto;
     gap: 2rem;
+    opacity: var(--gauge-opacity, 1);
     pointer-events: none;
   }
 
@@ -92,34 +88,22 @@ const start = formatDistance(layers[0]?.km ?? 0);
       background-color 0.3s ease;
   }
 
+  /* Solo se nombra el lugar activo; el resto son marcas */
   .gauge__place {
-    max-width: 8.5rem;
-    color: var(--faint);
-    font-size: 0.78rem;
+    display: none;
+    color: var(--starlight);
+    font-size: 0.875rem;
     line-height: 1.2;
-    text-align: right;
-    transition: color 0.3s ease;
+    white-space: nowrap;
   }
 
   .gauge__tick.is-active .gauge__place {
-    color: var(--starlight);
+    display: block;
   }
 
   .gauge__tick.is-active::after {
     width: 0.9rem;
     background: var(--light);
-  }
-
-  .gauge__probe {
-    position: absolute;
-    top: calc(var(--descent, 0) * 100%);
-    right: -3px;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--light);
-    box-shadow: 0 0 0.75rem var(--light);
-    transform: translateY(-50%);
   }
 
   .gauge__readout {
@@ -130,46 +114,13 @@ const start = formatDistance(layers[0]?.km ?? 0);
   }
 
   .gauge__caption {
-    color: var(--dust);
-    font-size: 0.75rem;
+    color: var(--faint);
+    font-size: 0.8rem;
   }
 
   .gauge__value {
     font-size: 1.05rem;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-  }
-
-  /* Versión compacta para pantallas medianas y móviles */
-  .readout {
-    position: fixed;
-    z-index: 5;
-    right: var(--gutter);
-    bottom: max(1rem, env(safe-area-inset-bottom));
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    margin: 0;
-    padding: 0.28rem 0.7rem;
-    border-radius: 999px;
-    background: rgb(2 3 10 / 0.7);
-    color: var(--dust);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
-    pointer-events: none;
-  }
-
-  .readout::before {
-    content: '';
-    width: 0.4rem;
-    height: 0.4rem;
-    border-radius: 50%;
-    background: var(--light);
-  }
-
-  @media (min-width: 1240px) {
-    .readout {
-      display: none;
-    }
   }
 </style>
