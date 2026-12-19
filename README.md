@@ -1,8 +1,9 @@
 # Portafolio espacial
 
 Un portafolio donde hacer scroll es bajar por el espacio: de la órbita baja de la Tierra
-hasta Sagitario A\*, el agujero negro del centro de la galaxia. Cada sección es una capa
-del viaje, con su objeto en 3D y su distancia real a la Tierra.
+hasta el brazo de Sagitario de la Vía Láctea, y de vuelta a la Luna. Cada sección es una capa
+del viaje, con su distancia real a la Tierra; la portada lleva la Tierra, Contacto la Luna y entre las
+dos hay estrellas.
 
 Hecho con **Astro** (el sitio), **Three.js** (la escena 3D) y **Lenis** (el scroll suave).
 
@@ -47,11 +48,12 @@ src/
     ├── ui.ts                ← scroll suave, menú, medidor de distancia
     └── space/               ← la escena 3D
         ├── SpaceScene.ts    ← cámara, bucle y relación con el scroll
+        ├── earth.ts         ← la Tierra de noche (portada)
         ├── stars.ts         ← estrellas infinitas con estelas
-        ├── planets.ts       ← la Tierra, la Luna y Saturno
-        ├── asteroids.ts     ← cinturón de asteroides
-        ├── nebula.ts        ← nebulosa de Orión
-        └── blackhole.ts     ← Sagitario A*
+        ├── moon.ts          ← la Luna (Contacto)
+        ├── screen.ts        ← rectángulos de pantalla y velo del texto
+        ├── textures.ts      ← carga de las imágenes de src/assets/space/
+        └── quality.ts       ← detalle según el dispositivo
 ```
 
 ## Cómo funciona el descenso
@@ -74,8 +76,21 @@ src/
 3. Ponlo en `src/pages/index.astro` en el punto del viaje que quieras.
 
 Para un objeto 3D nuevo, crea su archivo en `src/scripts/space/` siguiendo el patrón de
-`planets.ts` (una función que devuelve `object`, `place`, `update` y `dispose`) y añádelo
+`moon.ts` (una función que devuelve `object`, `place`, `update` y `dispose`) y añádelo
 en `createObject` de `SpaceScene.ts`.
+
+### Imágenes de la Tierra y la Luna
+
+Están en `src/assets/space/` y las genera `node scripts/texturas.mjs [tierra|luna]` a partir de
+mapas públicos de la NASA. La Luna se hornea con la luz y la fase ya puestas (el Sol, los cráteres y la
+luz de la Tierra): si cambias la fase, edita `SOL` en ese script y vuelve a ejecutarlo.
+
+## Créditos
+
+- Tierra: luces nocturnas Black Marble 2016 y Blue Marble Next Generation (NASA Earth Observatory);
+  nubes de VIIRS/Suomi NPP (NASA Worldview).
+- Luna: CGI Moon Kit de NASA/Goddard SVS, con color de LROC y relieve de LOLA, de la sonda Lunar
+  Reconnaissance Orbiter.
 
 ## Rendimiento y accesibilidad
 

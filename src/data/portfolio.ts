@@ -6,8 +6,8 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
-/** Qué se ve detrás de cada sección: la Tierra, solo el cielo o el agujero negro */
-export type SceneKind = 'planet' | 'sky' | 'blackhole';
+/** Qué se ve detrás de cada sección: la Tierra, solo el cielo o la Luna */
+export type SceneKind = 'planet' | 'sky' | 'moon';
 
 export interface Layer {
   /** id de la sección; se usa en los enlaces (#proyectos) */
@@ -18,7 +18,7 @@ export interface Layer {
   place: string;
   /** Distancia a la Tierra en kilómetros (se muestra en km, UA o años luz) */
   km: number;
-  /** Qué se ve detrás: la Tierra al principio, el agujero negro al final y cielo entre los dos */
+  /** Qué se ve detrás: la Tierra al principio, la Luna al final y cielo entre las dos */
   scene: SceneKind;
   /** Color de la luz de esa capa: tiñe enlaces, foco y detalles de la sección */
   light: string;
@@ -28,17 +28,17 @@ const AU = 149_597_870.7; // km en una unidad astronómica
 const LY = 9_460_730_472_580.8; // km en un año luz
 
 /**
- * El viaje, de arriba abajo. Las distancias son reales:
- * de la órbita de la Estación Espacial hasta el agujero negro del centro de la galaxia.
+ * El viaje, de arriba abajo. Las distancias son reales: de la órbita de la Estación Espacial
+ * hasta el brazo de Sagitario, y de vuelta a casa: la Luna, el último destino, está a 384.400 km.
  * Si añades una sección nueva, agrégala aquí con scene: 'sky'.
  */
 export const layers: Layer[] = [
-  { id: 'inicio', label: 'Inicio', place: 'Órbita baja', km: 400, scene: 'planet', light: '#8ec5ff' },
-  { id: 'sobre-mi', label: 'Sobre mí', place: 'Heliopausa', km: 121 * AU, scene: 'sky', light: '#b9cdea' },
-  { id: 'proyectos', label: 'Proyectos', place: 'Alfa Centauri', km: 4.34 * LY, scene: 'sky', light: '#ffe0ab' },
-  { id: 'stack', label: 'Stack', place: 'Cúmulo de Ptolomeo', km: 980 * LY, scene: 'sky', light: '#ffcd86' },
-  { id: 'trayectoria', label: 'Trayectoria', place: 'Brazo de Sagitario', km: 4_600 * LY, scene: 'sky', light: '#ffb56b' },
-  { id: 'contacto', label: 'Contacto', place: 'Sagitario A*', km: 26_000 * LY, scene: 'blackhole', light: '#ff9d57' },
+  { id: 'inicio', label: 'Inicio', place: 'Informacion', km: 400, scene: 'planet', light: '#8ec5ff' },
+  { id: 'sobre-mi', label: 'Sobre mí', place: 'Sobre Mi', km: 121 * AU, scene: 'sky', light: '#b9cdea' },
+  { id: 'proyectos', label: 'Proyectos', place: 'Proyectos', km: 4.34 * LY, scene: 'sky', light: '#ffe0ab' },
+  { id: 'stack', label: 'Stack', place: 'Tecnologias', km: 980 * LY, scene: 'sky', light: '#ffcd86' },
+  { id: 'trayectoria', label: 'Trayectoria', place: 'Experiencia', km: 4_600 * LY, scene: 'sky', light: '#ffb56b' },
+  { id: 'contacto', label: 'Contacto', place: 'Contacto', km: 384_400, scene: 'moon', light: '#e6e0d2' },
 ];
 
 /** Devuelve la capa con ese id (lo usan los componentes de cada sección) */
@@ -59,7 +59,7 @@ export const profile = {
   name: 'Nicolas Londoño Diaz',
   role: 'Desarrollo web full stack',
   intro:
-    'Desarrollo aplicaciones web con PHP, Laravel, Java y React, y automatizo lo que se pueda automatizar. Baja para recorrer mi trabajo: cada sección está más lejos de la Tierra que la anterior.',
+    'Desarrollo aplicaciones web con PHP, Laravel, Java y React, y automatizo lo que se pueda automatizar. Baja para recorrer mi trabajo. Cada sección te aleja más de la Tierra, hasta que el viaje da la vuelta y termina en la Luna.',
   /** Déjalo vacío ('') para ocultarlo */
   availability: 'Disponible para nuevas oportunidades',
   email: 'nicolaslondia@gmail.com',
@@ -67,7 +67,7 @@ export const profile = {
 };
 
 /** Línea de créditos del pie */
-export const credits = 'Cielo y Tierra: imágenes de NASA y ESA/Gaia';
+export const credits = 'Tierra y Luna: imágenes de NASA';
 
 export const seo = {
   title: 'Nicolas Londoño Diaz | Desarrollador web',

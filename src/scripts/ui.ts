@@ -50,6 +50,11 @@ document.addEventListener('click', (event) => {
 const readouts = Array.from(document.querySelectorAll<HTMLElement>('[data-depth-readout]'));
 const ticks = Array.from(document.querySelectorAll<HTMLElement>('[data-gauge-tick]'));
 const navLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-nav]'));
+// Las variables CSS se escriben solo en los elementos que las usan: en <html> se heredarían y cada fotograma
+// de scroll recalcularía el estilo de toda la página
+const lightTargets = Array.from(document.querySelectorAll<HTMLElement>('.header, .gauge, .menu'));
+const gauge = document.querySelector<HTMLElement>('.gauge');
+const gaugeVisible = window.matchMedia('(min-width: 1240px)');
 const layerById = new Map(layers.map((layer) => [layer.id, layer]));
 
 let page: PageMetrics = measurePage();
@@ -57,8 +62,8 @@ let distances: number[] = [];
 let lights: [number, number, number][] = [];
 let lastReadout = '';
 let lastLight = '';
-let lastGauge = '';
 let lastActive = -1;
+let lastTick = -1;
 let frameRequested = false;
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -76,6 +81,7 @@ function measure() {
     tick?.style.setProperty('--at', (section.center / page.maxScroll).toFixed(4));
   }
   lastActive = -1;
+  lastTick = -1;
   update();
 }
 
@@ -90,7 +96,7 @@ function update() {
   const to = Math.min(from + 1, count - 1);
   const t = position - from;
 
-  // La distancia crece de forma exponencial entre capas: de km a años luz sin saltos
+  // La distancia cambia de forma exponencial entre capas (crece hasta el brazo de Sagitario y vuelve a la Luna): sin saltos
   // La lectura vale exactamente la distancia de la capa mientras su sección está en pantalla
   // (en las secciones altas, de que asoma su título a que se ve su final) y ±15 % alrededor
   const a = Math.log(distances[from] ?? 1);
@@ -112,18 +118,11 @@ function update() {
   const lightB = lights[to] ?? lightA;
   const light = `rgb(${lightA.map((value, i) => Math.round(value + ((lightB[i] ?? value) - value) * t)).join(' ')})`;
   if (light !== lastLight) {
-    root.style.setProperty('--light', light);
+    lightTargets.forEach((element) => element.style.setProperty('--light', light));
     lastLight = light;
   }
 
-  // El medidor y la lectura de la cabecera se apagan antes de que el disco llegue a su zona
-  const gauge = clamp((count - 1.65 - position) / 0.3, 0, 1).toFixed(2);
-  if (gauge !== lastGauge) {
-    root.style.setProperty('--gauge-opacity', gauge);
-    lastGauge = gauge;
-  }
-
-  root.style.setProperty('--descent', clamp(scrollY / page.maxScroll, 0, 1).toFixed(4));
+  if (gauge && gaugeVisible.matches) gauge.style.setProperty('--descent', clamp(scrollY / page.maxScroll, 0, 1).toFixed(4));
   root.classList.toggle('is-scrolled', scrollY > 24);
 
   const active = Math.round(position);
@@ -134,7 +133,14 @@ function update() {
       if (link.dataset.nav === activeId) link.setAttribute('aria-current', 'true');
       else link.removeAttribute('aria-current');
     });
-    ticks.forEach((tick) => tick.classList.toggle('is-active', tick.dataset.gaugeTick === activeId));
+  }
+
+  // El rótulo del medidor cambia a la vez que el valor: cuando la lectura ya está más cerca de la capa siguiente
+  const marked = k >= 0.5 ? to : from;
+  if (marked !== lastTick) {
+    lastTick = marked;
+    const markedId = page.sections[marked]?.id;
+    ticks.forEach((tick) => tick.classList.toggle('is-active', tick.dataset.gaugeTick === markedId));
   }
 }
 

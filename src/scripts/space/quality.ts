@@ -23,7 +23,7 @@ export function detectQuality(): Quality {
     return { tier: 'low', maxPixelRatio: 1, stars: 700, anisotropy: 2 };
   }
   if (mobile) {
-    return { tier: 'medium', maxPixelRatio: 1.5, stars: 700, anisotropy: 4 };
+    return { tier: 'medium', maxPixelRatio: 1.25, stars: 700, anisotropy: 4 };
   }
   return { tier: 'high', maxPixelRatio: 2, stars: 1500, anisotropy: 8 };
 }

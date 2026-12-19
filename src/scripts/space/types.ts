@@ -6,6 +6,9 @@ export interface Placement {
   anchorY: number;
   /** Proporción ancho / alto de la pantalla */
   aspect: number;
+  /** Tamaño del lienzo en píxeles CSS */
+  width: number;
+  height: number;
   /** tan(fov / 2) de la cámara en reposo */
   tanHalf: number;
   /** Pantalla estrecha (móvil en vertical): los objetos se reacomodan */
@@ -22,6 +25,12 @@ export function presence(cameraY: number, anchorY: number, unitsPerScreen: numbe
   const screens = Math.abs(cameraY - anchorY) / Math.max(unitsPerScreen, 1e-3);
   const t = Math.min(1, Math.max(0, (screens - near) / (far - near)));
   return 1 - t * t * (3 - 2 * t);
+}
+
+/** Borde derecho de la columna de texto, en píxeles CSS: el cielo y la Luna se apartan de él */
+export function textEdge(width: number) {
+  const gutter = Math.min(88, Math.max(20, width * 0.05));
+  return Math.min(width - gutter, gutter + 704);
 }
 
 /** Datos de cada fotograma que se dibuja */

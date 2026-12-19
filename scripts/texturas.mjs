@@ -1,29 +1,31 @@
 /**
  * Genera las imágenes del espacio (src/assets/space/) a partir de mapas públicos de NASA.
- * Solo hace falta ejecutarlo cuando cambias el lugar de la portada (home, en src/data/portfolio.ts):
+ * Solo hace falta ejecutarlo cuando cambias el lugar de la portada (home, en src/data/portfolio.ts)
+ * o la fase de la Luna:
  *
  *   node scripts/texturas.mjs tierra
- *   node scripts/texturas.mjs cielo
+ *   node scripts/texturas.mjs luna
  *
- * Los originales se descargan una vez en la carpeta temporal del sistema (el del cielo pesa 120 MB).
+ * Los originales se descargan una vez en la carpeta temporal del sistema.
  *
  * Fuentes, de dominio público y con crédito a sus autores:
  *  - Luces nocturnas: NASA Earth Observatory, Black Marble 2016.
  *  - Tierra firme:    NASA Earth Observatory, Blue Marble Next Generation.
  *  - Nubes:           NASA Worldview, VIIRS/Suomi NPP, 2 de octubre de 2022.
- *  - Vía Láctea:      NASA/Goddard Scientific Visualization Studio, Deep Star Maps 2020. Gaia DR2: ESA/Gaia/DPAC.
+ *  - Luna:            NASA/Goddard Scientific Visualization Studio, CGI Moon Kit (svs.gsfc.nasa.gov/4720):
+ *                     color de LROC y relieve de LOLA, de la sonda Lunar Reconnaissance Orbiter.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { EARTH_REGION, SKY_REGION } from '../src/lib/regions.ts';
+import { EARTH_REGION } from '../src/lib/regions.ts';
 
 const SALIDA = fileURLToPath(new URL('../src/assets/space/', import.meta.url));
 const ORIGINALES = path.join(tmpdir(), 'portafolio-nasa');
 const EO = 'https://assets.science.nasa.gov/content/dam/science/esd/eo/images';
-const SVS = 'https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851';
+const KIT_LUNAR = 'https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720';
 const SIN_LIMITE = { limitInputPixels: false };
 
 mkdirSync(SALIDA, { recursive: true });
@@ -139,127 +141,197 @@ async function tierra() {
   await guardarPar('tierra', datos, { ancho, alto, canales: 3 }, { quality: 42, effort: 7, chromaSubsampling: '4:4:4' });
 }
 
-/* ── El cielo: la Vía Láctea del hemisferio sur, de Vela (izquierda) al centro galáctico (derecha) ── */
+/* ── La Luna: un disco ortográfico con la luz ya puesta ── */
 
-const DETALLE_CIELO = 15; // píxeles por grado
+// El Sol llega por la derecha y un poco por arriba (derecha, arriba, hacia nosotros): fase de 65°, 71 % iluminada.
+// moon.ts no calcula luz: cambiar este vector exige volver a ejecutar «luna».
+const SOL = [0.885, 0.2, 0.42];
+const LADO_LUNA = 1024; // píxeles del cuadrado
+const RADIO_LUNA = 490; // píxeles del disco; el resto es margen donde se prolonga el borde
+const SUBMUESTRAS = 2; // 2×2 por píxel, contra el serrucho de las sombras
+const RADIO_KM = 1737.4;
+const ESCALA_RELIEVE = 1; // 1 = alturas reales de LOLA, sin exagerar
+const GANANCIA_SOL = 4.2; // luz del Sol sobre el albedo
+const APLANADO = 0.55; // el brillo de Lommel-Seeliger se eleva a este exponente: la Luna real llega más pareja al limbo
+const HOMBRO = 0.85; // las luces más altas se comprimen para no llegar al blanco
+const GANANCIA_TIERRA = 0.035; // luz de la Tierra sobre el lado oscuro
+const CALIDAD_LUNA = { escritorio: 60, movil: 58 };
 
-/** Media en una ventana cuadrada de radio r, con sumas acumuladas */
-function caja(origen, ancho, alto, r) {
-  const filas = new Float32Array(origen.length);
-  const salida = new Float32Array(origen.length);
-  for (let y = 0; y < alto; y++) {
-    let suma = 0;
-    let n = 0;
-    for (let x = -r; x < ancho; x++) {
-      if (x + r < ancho) (suma += origen[y * ancho + x + r]), n++;
-      if (x - r - 1 >= 0) (suma -= origen[y * ancho + x - r - 1]), n--;
-      if (x >= 0) filas[y * ancho + x] = suma / n;
-    }
-  }
-  for (let x = 0; x < ancho; x++) {
-    let suma = 0;
-    let n = 0;
-    for (let y = -r; y < alto; y++) {
-      if (y + r < alto) (suma += filas[(y + r) * ancho + x]), n++;
-      if (y - r - 1 >= 0) (suma -= filas[(y - r - 1) * ancho + x]), n--;
-      if (y >= 0) salida[y * ancho + x] = suma / n;
-    }
-  }
-  return salida;
+const codificar = (x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055);
+const ruido = (i, j) => {
+  const v = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/** Lee un mapa equirrectangular (la fila 0 es el norte, el centro es la longitud 0) y lo muestrea con interpolación bilineal */
+function muestreador(datos, ancho, alto, canales, escala) {
+  return (lon, lat, canal = 0) => {
+    const x = (((lon / (2 * Math.PI) + 0.5) * ancho - 0.5) % ancho + ancho) % ancho;
+    const y = Math.min(alto - 1, Math.max(0, (0.5 - lat / Math.PI) * alto - 0.5));
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const x1 = (x0 + 1) % ancho;
+    const y1 = Math.min(y0 + 1, alto - 1);
+    const fx = x - x0;
+    const fy = y - y0;
+    const a = datos[(y0 * ancho + x0) * canales + canal];
+    const b = datos[(y0 * ancho + x1) * canales + canal];
+    const c = datos[(y1 * ancho + x0) * canales + canal];
+    const d = datos[(y1 * ancho + x1) * canales + canal];
+    return ((a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy) * escala;
+  };
 }
 
-/**
- * Filtro guiado sobre el logaritmo de la luz: alisa el grano de las zonas con pocas estrellas
- * y respeta los bordes de las nubes de polvo. El grano relativo crece donde hay menos luz.
- */
-function quitarGrano(luz, ancho, alto, r, fuerza) {
-  const media = caja(luz, ancho, alto, r);
-  const cuadrados = caja(
-    luz.map((v) => v * v),
-    ancho,
-    alto,
-    r,
-  );
-  const a = new Float32Array(luz.length);
-  const b = new Float32Array(luz.length);
-  for (let i = 0; i < luz.length; i++) {
-    const varianza = Math.max(0, cuadrados[i] - media[i] * media[i]);
-    const grano = fuerza * Math.min(0.5, 0.00035 / Math.max(Math.exp(media[i]) - 0.0015, 0.0004));
-    a[i] = varianza / (varianza + grano);
-    b[i] = media[i] * (1 - a[i]);
-  }
-  const mediaA = caja(a, ancho, alto, r);
-  const mediaB = caja(b, ancho, alto, r);
-  return luz.map((v, i) => mediaA[i] * v + mediaB[i]);
-}
+async function luna() {
+  const color = await sharp(await descargar('luna-color-4k.tif', `${KIT_LUNAR}/lroc_color_poles_4k.tif`), SIN_LIMITE)
+    .removeAlpha()
+    .toColourspace('srgb')
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  // Alturas de LOLA en medios metros con +20.000 de desfase, sobre una esfera de 1737,4 km
+  const relieve = await sharp(await descargar('luna-relieve-16.tif', `${KIT_LUNAR}/ldem_16_uint.tif`), SIN_LIMITE)
+    .toColourspace('grey16')
+    .extractChannel(0)
+    .raw({ depth: 'ushort' })
+    .toBuffer({ resolveWithObject: true });
+  const alturas = new Uint16Array(relieve.data.buffer, relieve.data.byteOffset, relieve.data.length / 2);
+  const albedo = muestreador(color.data, color.info.width, color.info.height, 3, 1 / 255);
+  const altura = muestreador(alturas, relieve.info.width, relieve.info.height, 1, 1 / 2000); // km
+  const paso = Math.PI / (relieve.info.height); // un píxel de LOLA, en radianes
 
-async function cielo() {
-  const { FloatType } = await import('three');
-  const { EXRLoader } = await import('three/examples/jsm/loaders/EXRLoader.js');
-  const exr = readFileSync(await descargar('via-lactea.exr', `${SVS}/milkyway_2020_8k_gal.exr`));
-  const lector = new EXRLoader();
-  lector.setDataType(FloatType);
-  const mapa = lector.parse(exr.buffer.slice(exr.byteOffset, exr.byteOffset + exr.byteLength));
-  const { width: W, height: H, data } = mapa;
-  const canales = data.length / (W * H);
+  const [sx, sy, sz] = SOL.map((v) => v / Math.hypot(...SOL));
+  const lado = LADO_LUNA;
+  const lineal = new Float32Array(lado * lado * 3);
+  const A = (v) => Math.pow(v, 2.2); // el mapa de color guarda valores de pantalla
+  const tinteCalido = [1, 0.95, 0.85];
+  const tinteTierra = [0.62, 0.8, 1];
 
-  const { west: oeste, east: este, north: norte, south: sur } = SKY_REGION;
-  const ancho = (este - oeste) * DETALLE_CIELO;
-  const alto = (norte - sur) * DETALLE_CIELO;
-  const color = new Float32Array(ancho * alto * 3);
-  const escala = W / 360;
+  /** Cuánta luz directa llega al punto (px, py, pz) de la esfera, a altura h0, con las sombras de los relieves */
+  const visible = (px, py, pz, h0) => {
+    const base = RADIO_KM + h0;
+    let v = 1;
+    for (let k = 0, t = 1.9; k < 28; k++, t *= 1.2) {
+      const X = px * base + t * sx;
+      const Y = py * base + t * sy;
+      const Z = pz * base + t * sz;
+      const m = Math.hypot(X, Y, Z);
+      const hr = m - RADIO_KM;
+      if (hr > 12) break;
+      const s = Math.min(1, Math.max(0, (hr - altura(Math.atan2(X, Z), Math.asin(Y / m))) / 0.3 + 0.5));
+      if (s < v) v = s;
+      if (v === 0) break;
+    }
+    return v;
+  };
 
-  // 1. Cada píxel de salida es la media de los píxeles del mapa que cubre.
-  //    En el mapa la longitud crece hacia la izquierda y las filas llegan de abajo arriba.
-  for (let y = 0; y < alto; y++) {
-    const y0 = (90 - norte + y / DETALLE_CIELO) * escala;
-    const y1 = y0 + escala / DETALLE_CIELO;
-    for (let x = 0; x < ancho; x++) {
-      const x1 = (180 - oeste - x / DETALLE_CIELO) * escala;
-      const x0 = x1 - escala / DETALLE_CIELO;
-      const destino = (y * ancho + x) * 3;
-      let total = 0;
-      for (let sy = Math.floor(y0); sy < y1; sy++) {
-        const pesoY = Math.min(sy + 1, y1) - Math.max(sy, y0);
-        for (let sx = Math.floor(x0); sx < x1; sx++) {
-          const peso = pesoY * (Math.min(sx + 1, x1) - Math.max(sx, x0));
-          const origen = ((H - 1 - sy) * W + (((sx % W) + W) % W)) * canales;
-          for (let c = 0; c < 3; c++) color[destino + c] += data[origen + c] * peso;
-          total += peso;
+  let claro = 0;
+  let total = 0;
+  for (let j = 0; j < lado; j++) {
+    for (let i = 0; i < lado; i++) {
+      let R = 0;
+      let G = 0;
+      let B = 0;
+      for (let b = 0; b < SUBMUESTRAS; b++) {
+        for (let a = 0; a < SUBMUESTRAS; a++) {
+          let x = (i + (a + 0.5) / SUBMUESTRAS - lado / 2) / RADIO_LUNA;
+          let y = -(j + (b + 0.5) / SUBMUESTRAS - lado / 2) / RADIO_LUNA;
+          let r2 = x * x + y * y;
+          // Fuera del disco se prolonga el borde, para que el filtrado de la imagen no oscurezca el limbo
+          if (r2 > 0.9996) {
+            const k = Math.sqrt(0.9996 / r2);
+            x *= k;
+            y *= k;
+            r2 = 0.9996;
+          }
+          const z = Math.sqrt(1 - r2);
+          const lon = Math.atan2(x, z);
+          const lat = Math.asin(y);
+          const cl = Math.cos(lat);
+          const sl = Math.sin(lat);
+          const co = Math.cos(lon);
+          const so = Math.sin(lon);
+
+          // Normal del terreno: la de la esfera inclinada por la pendiente de LOLA
+          const gE = ((altura(lon + paso, lat) - altura(lon - paso, lat)) * ESCALA_RELIEVE) / (2 * paso * RADIO_KM * Math.max(cl, 0.05));
+          const gN = ((altura(lon, lat + paso) - altura(lon, lat - paso)) * ESCALA_RELIEVE) / (2 * paso * RADIO_KM);
+          let nx = x - gE * co - gN * -sl * so;
+          let ny = y - gN * cl;
+          let nz = z - gE * -so - gN * -sl * co;
+          const norma = Math.hypot(nx, ny, nz);
+          nx /= norma;
+          ny /= norma;
+          nz /= norma;
+
+          const mu0 = nx * sx + ny * sy + nz * sz;
+          const mu = Math.max(nz, 0);
+          let directa = 0;
+          if (mu0 > 0) directa = Math.pow(mu0 / (mu0 + mu + 1e-4), APLANADO) * visible(x, y, z, altura(lon, lat));
+
+          const r = A(albedo(lon, lat, 0));
+          const g = A(albedo(lon, lat, 1));
+          const bl = A(albedo(lon, lat, 2));
+          const Y = 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+          // Casi sin tinte: la ceniza cálida del conjunto y un poco del color real de cada mar
+          const tinte = [r, g, bl].map((v, c) => tinteCalido[c] * (0.65 + 0.35 * (v / Math.max(Y, 1e-4))));
+          const norm = tinte[0] * 0.2126 + tinte[1] * 0.7152 + tinte[2] * 0.0722;
+          const tierra = GANANCIA_TIERRA * Y * mu;
+          const sol = GANANCIA_SOL * Y * directa;
+          R += (sol * tinte[0]) / norm + tierra * tinteTierra[0];
+          G += (sol * tinte[1]) / norm + tierra * tinteTierra[1];
+          B += (sol * tinte[2]) / norm + tierra * tinteTierra[2];
         }
       }
-      for (let c = 0; c < 3; c++) color[destino + c] /= total;
+      const n = SUBMUESTRAS * SUBMUESTRAS;
+      const o = (j * lado + i) * 3;
+      lineal[o] = R / n;
+      lineal[o + 1] = G / n;
+      lineal[o + 2] = B / n;
     }
   }
 
-  // 2. Se separan luz y color, y se quita el grano de la luz en tres pasadas
-  const luz = new Float32Array(ancho * alto);
-  for (let i = 0; i < luz.length; i++) {
-    luz[i] = 0.2126 * color[i * 3] + 0.7152 * color[i * 3 + 1] + 0.0722 * color[i * 3 + 2];
-  }
-  const tintes = [0, 1, 2].map((c) => {
-    const tinte = luz.map((v, i) => color[i * 3 + c] / Math.max(v, 1e-5));
-    return caja(caja(tinte, ancho, alto, 3), ancho, alto, 3);
-  });
-  let limpia = luz.map((v) => Math.log(v + 0.002));
-  for (const [radio, fuerza] of [[9, 1], [5, 0.5], [2, 0.25]]) limpia = quitarGrano(limpia, ancho, alto, radio, fuerza);
-
-  // 3. Revelado: más contraste y negros profundos, con un pie suave en lugar de un corte
-  const datos = new Uint16Array(ancho * alto * 3);
-  for (let i = 0; i < luz.length; i++) {
-    const brillo = Math.max(0, Math.exp(limpia[i]) - 0.002) * 4;
-    for (let c = 0; c < 3; c++) {
-      const valor = brillo * (1 + (tintes[c][i] - 1) * 0.95) - 0.032;
-      const negro = (valor + Math.hypot(valor, 0.012)) / 2;
-      const revelado = Math.pow(negro * 4, 1.4) / 4;
-      // Raíz cúbica: reserva más niveles para las sombras (sky.ts lo deshace elevando al cubo)
-      datos[i * 3 + c] = Math.round(65535 * Math.cbrt(Math.min(1, revelado)));
+  // Revelado: hombro suave en las luces y curva sRGB; el vacío de fondo (#02030a) se suma en el sombreador
+  const datos = Buffer.alloc(lado * lado * 3);
+  const vacio = [2, 3, 10];
+  const estadisticas = { claro: [0, 0, 0, 0], oscuro: [0, 0, 0, 0], maximo: 0 };
+  for (let j = 0; j < lado; j++) {
+    for (let i = 0; i < lado; i++) {
+      const o = (j * lado + i) * 3;
+      const x = (i + 0.5 - lado / 2) / RADIO_LUNA;
+      const y = -(j + 0.5 - lado / 2) / RADIO_LUNA;
+      const r2 = x * x + y * y;
+      for (let c = 0; c < 3; c++) {
+        const v = lineal[o + c];
+        const comprimido = v / (1 + v / HOMBRO);
+        const nivel = 255 * codificar(comprimido) + (ruido(i, j) - 0.5);
+        datos[o + c] = Math.max(Math.min(255, Math.round(nivel)), vacio[c]);
+      }
+      if (r2 < 0.98 * 0.98) {
+        const z = Math.sqrt(1 - r2);
+        const lado_ = x * SOL[0] + y * SOL[1] + z * SOL[2] > 0 ? estadisticas.claro : estadisticas.oscuro;
+        for (let c = 0; c < 3; c++) lado_[c] += datos[o + c];
+        lado_[3]++;
+        if (lado_ === estadisticas.claro) estadisticas.maximo = Math.max(estadisticas.maximo, datos[o]);
+        claro += lado_ === estadisticas.claro ? 1 : 0;
+        total++;
+      }
     }
   }
-  await guardarPar('cielo', datos, { ancho, alto, canales: 3 }, { quality: 62, effort: 7 });
+  const media = (cubo) => cubo.slice(0, 3).map((v) => Math.round(v / cubo[3]));
+  console.log(`Iluminado: ${((100 * claro) / total).toFixed(1)} % del disco`);
+  console.log(`Zona iluminada: media ${media(estadisticas.claro)}, máximo rojo ${estadisticas.maximo}`);
+  console.log(`Lado oscuro: media ${media(estadisticas.oscuro)}`);
+
+  for (const [sufijo, lado_final, calidad] of [['', 1024, CALIDAD_LUNA.escritorio], ['-movil', 640, CALIDAD_LUNA.movil]]) {
+    const archivo = `luna${sufijo}.avif`;
+    const { width, height, size } = await sharp(datos, { raw: { width: lado, height: lado, channels: 3 } })
+      .resize(lado_final, lado_final, { kernel: 'lanczos3' })
+      .avif({ quality: calidad, effort: 7, chromaSubsampling: '4:2:0' })
+      .toFile(path.join(SALIDA, archivo));
+    console.log(`${archivo}: ${width}×${height}, ${Math.round(size / 1024)} KB`);
+  }
 }
 
 const pedido = process.argv[2];
-if (pedido && !['tierra', 'cielo'].includes(pedido)) throw new Error('Usa «tierra», «cielo» o nada para ambos');
-if (pedido !== 'cielo') await tierra();
-if (pedido !== 'tierra') await cielo();
+if (pedido && !['tierra', 'luna'].includes(pedido)) throw new Error('Usa «tierra», «luna» o nada para ambas');
+if (!pedido || pedido === 'tierra') await tierra();
+if (!pedido || pedido === 'luna') await luna();
