@@ -1,19 +1,17 @@
-import { BufferAttribute, BufferGeometry, CustomBlending, OneFactor, Points, ShaderMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, CustomBlending, Matrix3, OneFactor, Points, ShaderMaterial, Vector3 } from 'three';
 import { COMMON_GLSL, VEIL_GLSL, type SharedUniforms } from './screen';
 import { seededRandom } from './types';
 
 /**
- * Las estrellas del cielo: giran con los mismos ejes que la Vía Láctea para no resbalar sobre ella
- * y abundan cerca del plano de la galaxia. La gravedad del agujero negro las aparta de su sombra.
+ * Las estrellas del cielo, sobre ejes fijos: abundan cerca del plano de la galaxia.
  * Una sola llamada de dibujo. Las cercanas (el descenso) están más abajo, en createNearStars.
  */
 const vertexShader = /* glsl */ `
 ${VEIL_GLSL}
 attribute vec2 aSky;       // longitud y latitud galácticas, en radianes
 attribute vec2 aLook;      // brillo y color (0 azul, 1 naranja)
-uniform mat3 uSkyAxes;     // los mismos ejes que la Vía Láctea
+uniform mat3 uSkyAxes;     // del cielo galáctico a la pantalla: ejes fijos
 uniform float uLongitude;
-uniform vec4 uHole;        // centro del agujero negro respecto a la cámara y radio de Schwarzschild
 uniform float uSize;       // tamaño de las estrellas respecto al de un píxel de pantalla normal
 uniform float uGain;
 varying vec3 vLight;
@@ -24,16 +22,6 @@ varying float vVeil;
 void main() {
   float l = aSky.x - uLongitude;
   vec3 d = vec3(cos(aSky.y) * cos(l), cos(aSky.y) * sin(l), sin(aSky.y)) * uSkyAxes;
-
-  // La gravedad aparta las estrellas del agujero negro: ninguna se ve dentro de su anillo de Einstein
-  float dist = length(uHole.xyz);
-  vec3 axis = uHole.xyz / dist;
-  float c = dot(d, axis);
-  vec3 side = d - c * axis;
-  float s = max(length(side), 1e-5);
-  float t = atan(s, c);
-  float bent = 0.5 * (t + sqrt(t * t + 8.0 * uHole.w / dist));
-  d = axis * cos(bent) + side / s * sin(bent);
 
   gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * d, 1.0);
   vVeil = gl_Position.w > 0.0 ? veil(gl_Position.xy / gl_Position.w) : 0.0;
@@ -85,8 +73,18 @@ export function createStars(shared: SharedUniforms, count: number) {
   geometry.setAttribute('aLook', new BufferAttribute(look, 2));
   geometry.setDrawRange(0, count);
 
+  // Ejes fijos: el plano de la galaxia pasa inclinado 14° algo a la derecha del centro
+  const centre = new Vector3(0.33, 0, -1).normalize();
+  const tilt = 14 * rad;
+  const along = new Vector3(-Math.sin(tilt), -Math.cos(tilt), 0);
+  along.sub(centre.clone().multiplyScalar(along.dot(centre))).normalize();
+  const across = new Vector3().crossVectors(centre, along);
+  const axes = new Matrix3().set(centre.x, centre.y, centre.z, along.x, along.y, along.z, across.x, across.y, across.z);
+
   const uniforms = {
     ...shared,
+    uSkyAxes: { value: axes },
+    uLongitude: { value: 310 * rad },
     uSize: { value: 1 },
     uGain: { value: 0.48 },
   };
@@ -125,7 +123,7 @@ export function createStars(shared: SharedUniforms, count: number) {
 /**
  * La capa cercana: cada estrella tiene su distancia, así que al bajar las próximas pasan rápido y las
  * lejanas despacio (paralaje). Al salir por arriba reaparecen por abajo, y con scroll rápido se
- * estiran en estelas. Se dibujan antes que la Tierra y el agujero negro: nunca quedan delante.
+ * estiran en estelas. Se dibujan antes que la Tierra y la Luna: nunca quedan delante.
  */
 const nearVertex = /* glsl */ `
 ${VEIL_GLSL}

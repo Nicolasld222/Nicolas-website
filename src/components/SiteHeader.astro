@@ -78,6 +78,8 @@ const sections = layers.filter((layer) => layer.id !== 'inicio');
     );
     opacity: 0;
     transition: opacity 0.4s ease;
+    /* Capa propia desde el principio: crearla al primer scroll costaba un fotograma largo */
+    will-change: opacity;
     pointer-events: none;
   }
 
@@ -123,7 +125,6 @@ const sections = layers.filter((layer) => layer.id !== 'inicio');
     font-size: 0.875rem;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-    opacity: var(--gauge-opacity, 1);
   }
 
   @media (min-width: 1240px) {

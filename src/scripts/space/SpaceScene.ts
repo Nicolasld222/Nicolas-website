@@ -1,13 +1,11 @@
-import { ColorManagement, LinearSRGBColorSpace, MathUtils, PerspectiveCamera, Scene, WebGLRenderer, type DataTexture } from 'three';
+import { ColorManagement, LinearSRGBColorSpace, MathUtils, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { layerPosition, measurePage, type PageMetrics } from '../../lib/sections';
-import { createBlackHole } from './blackhole';
 import { SUNRISE_SECONDS, createEarth } from './earth';
-import { createNoiseTexture } from './noise';
+import { createMoon } from './moon';
 import { detectQuality, type Quality } from './quality';
-import { createSharedUniforms, type SharedUniforms } from './screen';
-import { createSky, type SkyView } from './sky';
+import { createSharedUniforms, updateView, type SharedUniforms, type ViewState } from './screen';
 import { createNearStars, createStars } from './stars';
-import { createTextureSlots, disposeTextures, loadTextures, type TextureSlots } from './textures';
+import { createTextureLoader, createTextureSlots, disposeTextures, type TextureSlots } from './textures';
 import type { Frame, Placement, SpaceObject } from './types';
 
 /** Unidades de mundo que baja la cámara por cada pantalla de scroll */
@@ -38,15 +36,14 @@ export class SpaceScene {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(FOV, 1, 0.1, 4000);
   private readonly quality: Quality;
-  private readonly noise: DataTexture;
   private readonly textures: TextureSlots = createTextureSlots();
+  private readonly loader: ReturnType<typeof createTextureLoader>;
   private readonly shared: SharedUniforms = createSharedUniforms();
-  private readonly sky: ReturnType<typeof createSky>;
   private readonly stars: ReturnType<typeof createStars>;
   private readonly nearStars: ReturnType<typeof createNearStars>;
   private readonly entries: Entry[] = [];
   private readonly frame: Frame;
-  private readonly skyView: SkyView = { width: 1, foot: 0.2, aspect: 1, tanHalf: 0.52, compact: false };
+  private readonly view: ViewState = { width: 1, foot: 0.2, compact: false };
   private page: PageMetrics;
 
   private frameId = 0;
@@ -61,6 +58,9 @@ export class SpaceScene {
   private pixelRatio = 1;
   private pixelRatioCap = 2;
   private slowFrames = 0;
+  /** Fotogramas que adaptQuality ignora tras subir una imagen: la subida los alarga y no es lentitud del equipo */
+  private skipFrames = 0;
+  private moonRequested = false;
   private sampledFrames = 0;
   private busy = false;
   private disposed = false;
@@ -94,13 +94,11 @@ export class SpaceScene {
     this.renderer.setClearColor(0x02030a, 1);
     this.frame = { camera: this.camera, reducedMotion: options.reducedMotion, sunrise: this.sunrise };
 
-    this.noise = createNoiseTexture(256);
-    this.sky = createSky(this.shared, this.textures);
     this.stars = createStars(this.shared, this.quality.stars);
     // Sin movimiento reducido, unas estrellas cercanas dan la sensación de descenso
     this.nearStars = createNearStars(this.shared, Math.round(this.quality.stars / 5));
     this.nearStars.object.visible = !options.reducedMotion;
-    this.scene.add(this.sky.mesh, this.stars.object, this.nearStars.object);
+    this.scene.add(this.stars.object, this.nearStars.object);
 
     this.page = measurePage();
     this.page.sections.forEach((section, sectionIndex) => {
@@ -110,27 +108,52 @@ export class SpaceScene {
       this.scene.add(item.object);
     });
 
-    this.ready = loadTextures(
+    this.loader = createTextureLoader(
       this.renderer,
       this.textures,
       this.quality,
       () => {
+        this.skipFrames = 3;
         this.dirty = true;
         this.wake();
       },
       () => this.disposed,
     );
+    this.ready = this.loadImages();
     this.resize();
     this.bindEvents();
   }
 
-  /** Cada tipo de sección tiene su objeto; el cielo (`sky`) no lleva ninguno. Añade aquí los tuyos. */
+  /** Portada primero; la Luna llega aparte, cuando Contacto está cerca (en captura, antes de dibujar) */
+  private async loadImages() {
+    await this.loader.ground();
+    if (this.options.capture) {
+      await this.loader.moon();
+    }
+  }
+
+  private whenIdle(task: () => void) {
+    const run = () => !this.disposed && task();
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(run, { timeout: 2000 });
+    else window.setTimeout(run, 200);
+  }
+
+  /** La Luna se pide cuando Contacto queda a menos de dos pantallas */
+  private checkMoon() {
+    if (this.moonRequested) return;
+    const last = this.page.sections[this.page.sections.length - 1];
+    if (!last || last.center - window.scrollY > 2 * this.page.viewport) return;
+    this.moonRequested = true;
+    this.whenIdle(() => void this.loader.moon());
+  }
+
+  /** Cada tipo de sección tiene su objeto: la Tierra (`planet`) o la Luna (`moon`); las secciones centrales (`sky`) no llevan ninguno. Añade aquí los tuyos. */
   private createObject(kind: string): SpaceObject | null {
     switch (kind) {
       case 'planet':
         return createEarth(this.textures, this.shared);
-      case 'blackhole':
-        return createBlackHole(this.noise, this.shared);
+      case 'moon':
+        return createMoon(this.textures);
       default:
         return null;
     }
@@ -167,6 +190,7 @@ export class SpaceScene {
     const delta = Math.min((now - this.lastTime) / 1000, 0.1);
     this.lastTime = now;
 
+    this.checkMoon();
     const changed = this.step(delta, false);
     if (!changed) {
       // Nada se mueve y nada depende del tiempo: se para hasta que el scroll, el ratón o el tamaño lo despierten
@@ -175,7 +199,8 @@ export class SpaceScene {
       return;
     }
     this.renderer.render(this.scene, this.camera);
-    if (changed && this.busy) this.adaptQuality(delta);
+    if (this.skipFrames > 0) this.skipFrames--;
+    else if (changed && this.busy) this.adaptQuality(delta);
     this.busy = changed;
   };
 
@@ -216,10 +241,10 @@ export class SpaceScene {
     camera.position.set(0, this.cameraY, 0);
     camera.rotation.set(-pointer.y * MAX_PITCH, -pointer.x * MAX_YAW, 0);
 
-    // El cielo usa la posición suavizada de la cámara, no el scroll: así va sincronizado con los demás cuerpos
+    // El velo y las estrellas usan la posición suavizada de la cámara, no el scroll: así van sincronizados con los cuerpos
     const screens = -this.cameraY / (UNITS_PER_SCREEN * this.motionScale);
     const position = layerPosition(screens * this.page.viewport, this.page.sections);
-    const gain = this.sky.update(position, this.page.sections.length, this.skyView);
+    const gain = updateView(this.shared, position, this.page.sections.length, this.view);
     this.stars.setGain(gain);
     this.nearStars.update(camera.position.y, streak);
 
@@ -245,17 +270,15 @@ export class SpaceScene {
   private layout() {
     this.page = measurePage();
     const viewport = this.page.viewport;
-    const { aspect, skyView } = { aspect: this.camera.aspect, skyView: this.skyView };
+    const { aspect, view } = { aspect: this.camera.aspect, view: this.view };
     const tanHalf = Math.tan(MathUtils.degToRad(FOV / 2));
     const compact = aspect < 0.85;
 
-    skyView.width = window.innerWidth;
-    skyView.aspect = aspect;
-    skyView.tanHalf = tanHalf;
-    skyView.compact = compact;
+    view.width = window.innerWidth;
+    view.compact = compact;
     // 7,5 rem (el pie de página en móvil) expresados en la escala de pantalla, de -1 a 1
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    skyView.foot = (2 * 7.5 * rem) / (this.canvas.clientHeight || window.innerHeight);
+    view.foot = (2 * 7.5 * rem) / (this.canvas.clientHeight || window.innerHeight);
 
     for (const { sectionIndex, item } of this.entries) {
       const section = this.page.sections[sectionIndex];
@@ -263,6 +286,8 @@ export class SpaceScene {
       const placement: Placement = {
         anchorY: -(section.center / viewport) * UNITS_PER_SCREEN * this.motionScale,
         aspect,
+        width: this.canvas.clientWidth || window.innerWidth,
+        height: this.canvas.clientHeight || window.innerHeight,
         tanHalf,
         compact,
         unitsPerScreen: UNITS_PER_SCREEN * this.motionScale,
@@ -314,7 +339,17 @@ export class SpaceScene {
   private readonly onContextLost = (event: Event) => {
     event.preventDefault();
     this.stop();
+    this.loader.lose();
     document.documentElement.classList.add('no-webgl');
+  };
+
+  /** Three.js recupera su estado solo; aquí se quita el respaldo, se vuelven a pedir las imágenes y se retoma el bucle */
+  private readonly onContextRestored = () => {
+    document.documentElement.classList.remove('no-webgl');
+    this.skipFrames = 3;
+    this.dirty = true;
+    void this.loader.reload();
+    this.wake();
   };
 
   private bindEvents() {
@@ -323,6 +358,7 @@ export class SpaceScene {
     window.addEventListener('pointermove', this.onPointerMove, { passive: true });
     document.addEventListener('visibilitychange', this.onVisibility);
     this.canvas.addEventListener('webglcontextlost', this.onContextLost);
+    this.canvas.addEventListener('webglcontextrestored', this.onContextRestored);
     // Si cambia la altura del contenido (fuentes, imágenes…), se recolocan los objetos
     this.resizeObserver = new ResizeObserver(this.onResize);
     this.resizeObserver.observe(document.body);
@@ -337,12 +373,11 @@ export class SpaceScene {
     window.removeEventListener('pointermove', this.onPointerMove);
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
+    this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.resizeObserver?.disconnect();
     this.entries.forEach(({ item }) => item.dispose());
-    this.sky.dispose();
     this.stars.dispose();
     this.nearStars.dispose();
-    this.noise.dispose();
     disposeTextures(this.textures);
     this.renderer.dispose();
   }

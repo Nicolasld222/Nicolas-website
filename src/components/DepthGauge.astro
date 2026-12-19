@@ -20,10 +20,12 @@ const start = formatDistance(layers[0]?.km ?? 0);
       ))
     }
   </div>
+  <!-- POSIBLE INTEGRACION 
   <p class="gauge__readout">
     <span class="gauge__caption">Distancia a la Tierra</span>
     <span class="gauge__value" data-depth-readout>{start}</span>
-  </p>
+  </p> -->
+  
 </div>
 
 <style>
@@ -37,7 +39,6 @@ const start = formatDistance(layers[0]?.km ?? 0);
     display: none;
     grid-template-rows: 1fr auto;
     gap: 2rem;
-    opacity: var(--gauge-opacity, 1);
     pointer-events: none;
   }
 

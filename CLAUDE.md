@@ -2,15 +2,16 @@
 
 ## Qué es
 Portafolio personal donde hacer scroll es descender por el espacio: de la órbita baja de la Tierra
-(400 km) a Sagitario A* (26.000 años luz). Cada sección es una capa del viaje con su objeto 3D
-y su distancia real. Stack: Astro 7 + TypeScript estricto + Three.js (WebGL) + Lenis. Sin frameworks de UI.
+(400 km) al brazo de Sagitario (4.600 años luz) y de vuelta: el viaje termina en la Luna (384.400 km). Cada sección es una capa
+del viaje con su distancia real; la portada lleva la Tierra, Contacto la Luna y entre las dos solo hay estrellas. Stack: Astro 7 + TypeScript estricto + Three.js (WebGL) + Lenis. Sin frameworks de UI.
 
 ## Mapa
 - `src/data/portfolio.ts`: TODO el contenido y la lista de capas (`layers`). El texto se cambia solo aquí.
 - `src/components/`: una pieza por sección; `LayerSection.astro` envuelve cada una (id, `data-scene`, color de luz).
 - `src/scripts/ui.ts`: scroll suave, navegación, medidor de distancia, menú móvil.
 - `src/scripts/space/`: escena 3D. `SpaceScene.ts` (cámara, bucle, scroll), un archivo por objeto
-  (`planets.ts`, `asteroids.ts`, `nebula.ts`, `blackhole.ts`, `stars.ts`, `background.ts`).
+  (`earth.ts`, `moon.ts`, `stars.ts`); `screen.ts` (rectángulos de pantalla y velo del texto),
+  `textures.ts` (carga de imágenes) y `quality.ts`. Las imágenes están en `src/assets/space/` y se generan con `scripts/texturas.mjs`.
 - `src/styles/global.css`: tokens de color, tipografía (Jost) y botones.
 
 ## Reglas que no se rompen

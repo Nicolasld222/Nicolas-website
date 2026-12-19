@@ -14,12 +14,12 @@ import lightsUrl from '../../assets/space/luces.avif?url';
 import lightsMobileUrl from '../../assets/space/luces-movil.avif?url';
 import earthUrl from '../../assets/space/tierra.avif?url';
 import earthMobileUrl from '../../assets/space/tierra-movil.avif?url';
-import skyUrl from '../../assets/space/cielo.avif?url';
-import skyMobileUrl from '../../assets/space/cielo-movil.avif?url';
+import moonUrl from '../../assets/space/luna.avif?url';
+import moonMobileUrl from '../../assets/space/luna-movil.avif?url';
 import type { Quality } from './quality';
 
 /**
- * Las tres imágenes de la escena. Los sombreadores cuentan con que la fila 0 es la de arriba
+ * Las cuatro imágenes de la escena. Los sombreadores cuentan con que la fila 0 es la de arriba
  * y con que los valores llegan tal cual (son datos, no colores).
  */
 export interface TextureSlots {
@@ -27,8 +27,8 @@ export interface TextureSlots {
   lights: IUniform<Texture>;
   /** Rojo y verde: nubes. Azul: tierra firme */
   earth: IUniform<Texture>;
-  /** La Vía Láctea, con la raíz cúbica de la luz */
-  sky: IUniform<Texture>;
+  /** La Luna con la luz ya puesta: color final, sin canal alfa */
+  moon: IUniform<Texture>;
 }
 
 type Source = ImageBitmap | HTMLImageElement;
@@ -77,14 +77,18 @@ function toTexture(source: Source | null, oneChannel: boolean, anisotropy: numbe
 /** Las ranuras empiezan con un píxel negro y se rellenan al terminar de cargar cada imagen */
 export function createTextureSlots(): TextureSlots {
   const empty = blackPixel();
-  return { lights: { value: empty }, earth: { value: empty }, sky: { value: empty } };
+  return { lights: { value: empty }, earth: { value: empty }, moon: { value: empty } };
 }
 
+type Job = [IUniform<Texture>, string, boolean];
+
 /**
- * Carga las tres imágenes a la vez y las sube a la tarjeta gráfica nada más llegar.
+ * Carga las imágenes y las sube a la tarjeta gráfica nada más llegar. Cada grupo se pide por separado:
+ * luces y Tierra al arrancar y la Luna cuando Contacto está cerca.
+ * Una vez subidas no se sueltan, salvo que se pierda el contexto WebGL (entonces `lose` y `reload`).
  * Nunca falla: si una no llega, queda en negro. `onLoad` avisa para volver a dibujar.
  */
-export async function loadTextures(
+export function createTextureLoader(
   renderer: WebGLRenderer,
   slots: TextureSlots,
   quality: Quality,
@@ -93,30 +97,62 @@ export async function loadTextures(
 ) {
   const anisotropy = Math.min(quality.anisotropy, renderer.capabilities.getMaxAnisotropy());
   const small = quality.tier !== 'high';
-  const jobs: [IUniform<Texture>, string, boolean][] = [
-    [slots.lights, small ? lightsMobileUrl : lightsUrl, true],
-    [slots.earth, small ? earthMobileUrl : earthUrl, false],
-    [slots.sky, small ? skyMobileUrl : skyUrl, false],
-  ];
-  await Promise.all(
-    jobs.map(async ([slot, url, oneChannel]) => {
-      const source = await decode(url);
-      if (isDisposed()) {
+  const groups = {
+    ground: [
+      [slots.lights, small ? lightsMobileUrl : lightsUrl, true],
+      [slots.earth, small ? earthMobileUrl : earthUrl, false],
+    ] as Job[],
+    moon: [[slots.moon, small ? moonMobileUrl : moonUrl, false]] as Job[],
+  };
+  type Group = keyof typeof groups;
+  const requested = new Set<Group>();
+  const slotList = Object.values(slots);
+
+  const load = (jobs: Job[]) =>
+    Promise.all(
+      jobs.map(async ([slot, url, oneChannel]) => {
+        const source = await decode(url);
+        if (isDisposed()) {
+          if (source instanceof ImageBitmap) source.close();
+          return;
+        }
+        const placeholder = slot.value;
+        const texture = toTexture(source, oneChannel, anisotropy);
+        renderer.initTexture(texture);
         if (source instanceof ImageBitmap) source.close();
-        return;
-      }
-      const placeholder = slot.value;
-      const texture = toTexture(source, oneChannel, anisotropy);
-      renderer.initTexture(texture);
-      if (source instanceof ImageBitmap) source.close();
-      slot.value = texture;
-      // Todas las ranuras comparten el píxel negro inicial: se libera cuando ninguna lo usa
-      if (![slots.lights, slots.earth, slots.sky].some((other) => other.value === placeholder)) placeholder.dispose();
-      onLoad();
-    }),
-  );
+        slot.value = texture;
+        // Las ranuras comparten el píxel negro inicial: se libera cuando ninguna lo usa
+        if (!slotList.some((other) => other.value === placeholder)) placeholder.dispose();
+        onLoad();
+      }),
+    );
+
+  const request = (group: Group) => {
+    if (requested.has(group)) return Promise.resolve([]);
+    requested.add(group);
+    return load(groups[group]);
+  };
+
+  return {
+    ground: () => request('ground'),
+    moon: () => request('moon'),
+    /** Contexto perdido: las imágenes ya no están en la tarjeta ni en memoria, así que se vuelve al píxel negro */
+    lose() {
+      const empty = blackPixel();
+      slotList.forEach((slot) => {
+        if (slot.value !== empty) slot.value.dispose();
+        slot.value = empty;
+      });
+    },
+    /** Contexto recuperado: se descargan otra vez (desde la caché del navegador) las imágenes que ya se habían pedido */
+    reload() {
+      const again = [...requested];
+      requested.clear();
+      return Promise.all(again.map(request));
+    },
+  };
 }
 
 export function disposeTextures(slots: TextureSlots) {
-  new Set([slots.lights.value, slots.earth.value, slots.sky.value]).forEach((texture) => texture.dispose());
+  new Set(Object.values(slots).map((slot) => slot.value)).forEach((texture) => texture.dispose());
 }
