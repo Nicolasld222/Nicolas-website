@@ -57,31 +57,29 @@ export const home = { lat: 11, lon: -73 };
 
 export const profile = {
   name: 'Nicolas Londoño Diaz',
-  role: 'Desarrollo web full stack',
+  role: 'Developer Web Full Stack',
   intro:
-    'Desarrollo aplicaciones web con PHP, Laravel, Java y React, y automatizo lo que se pueda automatizar. Baja para recorrer mi trabajo. Cada sección te aleja más de la Tierra, hasta que el viaje da la vuelta y termina en la Luna.',
+    'Soy desarrollador de software con formación en Análisis y Desarrollo de Software en el SENA y experiencia creando soluciones para necesidades reales. He trabajado en equipo en Ubik, una plataforma de reservas, y como desarrollador en Colchones Happy Sleep. Desarrollo aplicaciones con diferentes tecnologias y automatización con IA.',
   /** Déjalo vacío ('') para ocultarlo */
   availability: 'Disponible para nuevas oportunidades',
   email: 'nicolaslondia@gmail.com',
   socials: [{ label: 'GitHub', href: 'https://github.com/Nicolasld222' }],
 };
 
-/** Línea de créditos del pie */
-export const credits = 'Tierra y Luna: imágenes de NASA';
 
 export const seo = {
-  title: 'Nicolas Londoño Diaz | Desarrollador web',
+  title: 'Nicolas | Portafolio',
   description:
     'Portafolio de Nicolas Londoño Diaz, desarrollador web full stack en Armenia, Colombia: PHP, Laravel, Java, React y Docker. Proyectos, stack, trayectoria y contacto.',
 };
 
 export const about = {
   heading: 'Sobre mí',
-  lead: 'Soy desarrollador web en Armenia, Quindío. Construyo aplicaciones completas, de la base de datos a la interfaz.',
+  lead: 'Soy desarrollador web en Armenia, Quindío. Construyo aplicaciones completas, de la base de datos.',
   // Dos o tres párrafos cortos: cómo empezaste, qué te mueve y qué te diferencia.
   body: [
-    'Estudié Análisis y Desarrollo de Software en el SENA y trabajé durante un año y medio en equipo en Ubik, una plataforma de reservas. Después trabajé como desarrollador en Colchones Happy Sleep, con PHP y Laravel.',
-    'Mi herramienta principal es Laravel, y me muevo con comodidad en Java, Spring Boot, React y Go. Aprendo ciberseguridad por mi cuenta y construyo herramientas personales de automatización.',
+    'Soy Tecnologo en Análisis y Desarrollo de Software SENA y trabajé durante un año y medio en equipo en Ubik (Proyecto de grado)',
+    'Mi fuerte es el desarrollo backend y me gusta diseñar y trabajar con bases de datos de nivel empresarial. También me desenvuelvo con diferentes tecnologías. Aprendo ciberseguridad por mi cuenta y desarrollo herramientas personales de automatización con IA',
   ],
   now: [
     { label: 'Aprendiendo', value: 'Ciberseguridad y buenas prácticas en aplicaciones web' },
@@ -100,11 +98,12 @@ export interface Project {
   demo?: string;
   code?: string;
   /**
-   * Captura del proyecto. Guarda el archivo en src/assets/proyectos/ y escribe aquí su nombre.
-   * De escritorio, 1600 × 1000 o más, sin el marco del navegador; si es vertical, se enseña como app.
-   * Sin imagen se dibuja el espectro del proyecto.
+   * Captura del proyecto, dentro de una ventana tipo macOS. Basta pegar la URL de Cloudinary en `url`
+   * (la web genera sola los tamaños y formatos). Como alternativa, guarda el archivo en
+   * src/assets/proyectos/ y escribe su nombre en `file`. Usa una captura de escritorio, sin marco de navegador;
+   * `width` y `height` evitan saltos de diseño. Sin imagen se dibuja el espectro del proyecto.
    */
-  image?: { file: string; alt: string };
+  image?: { url?: string; file?: string; alt: string; width?: number; height?: number };
 }
 
 export const projectsIntro =
@@ -117,6 +116,12 @@ export const projects: Project[] = [
     summary:
       'Proyecto personal que recorta clips de Twitch y Kick a formato vertical 1080x1920 y los publica solo en YouTube y Meta. Corre en Docker, en Windows y en un servidor propio.',
     stack: ['Go', 'ffmpeg', 'SQLite', 'Docker'],
+    image: {
+      url: 'https://res.cloudinary.com/dwkq16pdu/image/upload/v1790818809/Captura_de_pantalla_2026-09-30_203906_t4eau0.png',
+      width: 1911,
+      height: 945,
+      alt: 'Captura del panel de este portafolio en tonos azul petróleo y granate.',
+    },
   },
   {
     title: 'Ubik',
@@ -124,6 +129,12 @@ export const projects: Project[] = [
     summary:
       'Plataforma web para descubrir moteles, gestionar habitaciones y reservar. Proyecto de formación del SENA, hecho en equipo durante año y medio. Me encargué de servicios REST, autenticación con JWT y parte de la interfaz.',
     stack: ['Java', 'Spring Boot', 'PostgreSQL', 'React', 'Tailwind CSS', 'Docker'],
+    image: {
+      url: 'https://res.cloudinary.com/dwkq16pdu/image/upload/v1790817560/image_xlhtfk.png',
+      width: 1874,
+      height: 911,
+      alt: 'Portada de Ubik: buscador de moteles sobre una foto de pareja en penumbra.',
+    },
   },
 ];
 
