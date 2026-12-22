@@ -1,5 +1,5 @@
 ---
-import { contact, credits, getLayer, profile } from '../data/portfolio';
+import { contact, getLayer, profile } from '../data/portfolio';
 import LayerPlace from './LayerPlace.astro';
 import LayerSection from './LayerSection.astro';
 
@@ -14,27 +14,28 @@ const year = new Date().getFullYear();
     <p class="contact__text">{contact.text}</p>
     <div class="contact__reach">
       <a class="contact__email" href={`mailto:${profile.email}`}>{profile.email}</a>
-      <button class="link contact__copy" type="button" data-copy={profile.email}>
-        <span data-copy-label aria-live="polite">Copiar</span>
-      </button>
-      <ul class="contact__socials">
-      {
-        profile.socials.map((social) => (
-        <li>
-          <a class="link" href={social.href} target="_blank" rel="noopener noreferrer">
-            {social.label}
-            <span class="visually-hidden"> (se abre en otra pestaña)</span>
-          </a>
-        </li>
-        ))
-      }
-    </ul>
+      <div class="contact__actions">
+        <button class="link contact__copy" type="button" data-copy={profile.email}>
+          <span data-copy-label aria-live="polite">Copiar</span>
+        </button>
+        <ul class="contact__socials" aria-label="Redes">
+          {
+            profile.socials.map((social) => (
+              <li>
+                <a class="link" href={social.href} target="_blank" rel="noopener noreferrer">
+                  {social.label}
+                  <span class="visually-hidden"> (se abre en otra pestaña)</span>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
     </div>
   </div>
   <footer class="footer">
     <p>© {year} {profile.name}</p>
     <a class="link" href="#inicio">Volver a la órbita</a>
-    <p class="footer__credits">{credits}</p>
   </footer>
 </LayerSection>
 
@@ -55,17 +56,25 @@ const year = new Date().getFullYear();
 
   .contact__reach {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.6rem 1.5rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
     margin-top: 1.9rem;
   }
 
-  .contact__email,
-  .contact__copy {
+  .contact__email {
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
+  }
+
+  .contact__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1.75rem;
+    color: var(--dust);
+    font-size: 1rem;
   }
 
   .contact__email {
@@ -79,16 +88,63 @@ const year = new Date().getFullYear();
   }
 
   .contact__email:hover {
-    color: var(--layer-light);
+    color: #96beff;
   }
 
-  /* «Copiar» es un botón con aspecto de enlace */
+  /* «Copiar» es un botón con aspecto de enlace, separado de las redes por un filete */
   .contact__copy {
-    padding: 0;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    margin-left: -0.4rem;
+    padding: 0 1.25rem 0 0.4rem;
     border: 0;
+    border-radius: 2px;
     background: none;
-    font-size: 1rem;
+    color: inherit;
+    font: inherit;
     cursor: pointer;
+  }
+
+  .contact__copy::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: -0.5rem; /* fuera del botón, para que el anillo de foco no lo cubra */
+    width: 1px;
+    height: 1.1em;
+    translate: 0 -50%;
+    background: var(--hairline, rgb(238 241 248 / 0.18));
+  }
+
+  .contact__copy [data-copy-label] {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: rgb(238 241 248 / 0.35);
+    text-underline-offset: 0.28em;
+    transition: color 0.2s ease;
+  }
+
+  .contact__copy:hover [data-copy-label] {
+    color:#96beff;;
+    text-decoration-color: currentColor;
+  }
+
+  .contact__copy:active [data-copy-label] {
+    color: var(--starlight);
+  }
+
+  .contact__copy[data-copied] [data-copy-label] {
+    color: var(--layer-light);
+    text-decoration: none;
+  }
+
+  .contact__copy:focus-visible,
+  .contact__socials .link:focus-visible {
+    outline: 2px solid var(--layer-light);
+    outline-offset: 2px;
   }
 
   .contact__socials {
@@ -124,10 +180,14 @@ const year = new Date().getFullYear();
     font-size: 0.95rem;
   }
 
-  .footer__credits {
-    flex-basis: 100%;
-    color: var(--dust);
-    font-size: 0.875rem;
+  @media (max-width: 899px) {
+    .contact__actions {
+      gap: 0 1.25rem;
+    }
+
+    .contact__copy {
+      padding-right: 0.75rem;
+    }
   }
 
   /* Pantallas bajas: menos aire para que todo quepa en una pantalla */
@@ -138,6 +198,7 @@ const year = new Date().getFullYear();
 
     .contact__reach {
       margin-top: 1rem;
+      gap: 0;
     }
 
     .footer {

@@ -58,6 +58,9 @@ export class SpaceScene {
   private pixelRatio = 1;
   private pixelRatioCap = 2;
   private slowFrames = 0;
+  private lastWidth = 0;
+  private lastHeight = 0;
+  private lastRatio = 0;
   /** Fotogramas que adaptQuality ignora tras subir una imagen: la subida los alarga y no es lentitud del equipo */
   private skipFrames = 0;
   private moonRequested = false;
@@ -258,9 +261,9 @@ export class SpaceScene {
     if (delta <= 0) return;
     this.sampledFrames++;
     if (delta > 1 / 45) this.slowFrames++;
-    if (this.sampledFrames < 90) return;
-    if (this.slowFrames > 45 && this.pixelRatioCap > 0.75) {
-      this.pixelRatioCap = Math.max(0.75, Math.min(this.pixelRatio, this.pixelRatioCap) - 0.25);
+    if (this.sampledFrames < 30) return;
+    if (this.slowFrames > 15 && this.pixelRatioCap > 0.6) {
+      this.pixelRatioCap = Math.max(0.6, Math.min(this.pixelRatio, this.pixelRatioCap) - 0.5);
       this.resize();
     }
     this.sampledFrames = 0;
@@ -301,7 +304,18 @@ export class SpaceScene {
   private resize() {
     const width = this.canvas.clientWidth || window.innerWidth;
     const height = this.canvas.clientHeight || window.innerHeight;
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, this.pixelRatioCap);
+    const ratio = Math.min(window.devicePixelRatio || 1, this.pixelRatioCap);
+    // Si el lienzo no cambió, solo cambió la altura del contenido: basta recolocar los objetos
+    if (width === this.lastWidth && height === this.lastHeight && ratio === this.lastRatio) {
+      this.layout();
+      this.dirty = true;
+      this.wake();
+      return;
+    }
+    this.lastWidth = width;
+    this.lastHeight = height;
+    this.lastRatio = ratio;
+    this.pixelRatio = ratio;
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(width, height, false);
 

@@ -7,7 +7,7 @@ import Spectrum from './Spectrum.astro';
 
 const layer = getLayer('proyectos');
 
-// Capturas de src/assets/proyectos/, por nombre de archivo
+// Capturas locales de src/assets/proyectos/, por nombre de archivo
 const files = import.meta.glob<{ default: ImageMetadata }>('../assets/proyectos/*.{png,jpg,jpeg,webp,avif}', {
   eager: true,
 });
@@ -16,21 +16,33 @@ const captures = new Map(Object.entries(files).map(([path, module]) => [path.spl
 // Del más reciente al más antiguo, sin tocar los datos
 const ordered = [...projects].sort((a, b) => b.year - a.year);
 
+// Cloudinary: inserta formato y calidad automáticos y el ancho tras /upload/
+const cloudinary = (url: string, width: number) => url.replace('/upload/', `/upload/f_auto,q_auto,w_${width}/`);
+const remote = (url: string): { src: string; srcset?: string } => {
+  if (new URL(url).hostname !== 'res.cloudinary.com') return { src: url };
+  return {
+    src: cloudinary(url, 1200),
+    srcset: [800, 1200, 1600].map((w) => `${cloudinary(url, w)} ${w}w`).join(', '),
+  };
+};
+
 const items = ordered.map((project, index) => {
+  const image = project.image;
   let capture: ImageMetadata | undefined;
-  if (project.image) {
-    capture = captures.get(project.image.file);
+  let external: { src: string; srcset?: string } | undefined;
+  if (image?.url) {
+    external = remote(image.url);
+  } else if (image) {
+    capture = image.file ? captures.get(image.file) : undefined;
     if (!capture) {
       throw new Error(
-        `Falta la imagen «${project.image.file}» del proyecto «${project.title}». ` +
-          'Guárdala en src/assets/proyectos/ (png, jpg, webp o avif) o quita el campo image en src/data/portfolio.ts.',
+        `Falta la imagen «${image.file ?? '(sin file ni url)'}» del proyecto «${project.title}». ` +
+          'Pega una URL de Cloudinary en image.url, guarda el archivo en src/assets/proyectos/ o quita el campo image en src/data/portfolio.ts.',
       );
     }
   }
   const href = project.demo ?? project.code;
-  // Una captura más alta que ancha se enseña como app
-  const app = capture ? capture.height > capture.width : false;
-  return { project, index, capture, app, href };
+  return { project, index, capture, external, href };
 });
 ---
 
@@ -41,8 +53,8 @@ const items = ordered.map((project, index) => {
     <p class="section-intro">{projectsIntro}</p>
     <ul class="projects__list">
       {
-        items.map(({ project, index, capture, app, href }) => (
-          <li class:list={['project', { 'project--linked': Boolean(href) }]} style={`--i: ${index}`}>
+        items.map(({ project, index, capture, external, href }) => (
+          <li class:list={['project', { 'project--linked': Boolean(href) }]}>
             <div class="project__text">
               <h3 class="project__title">{project.title}</h3>
               <p class="project__summary">{project.summary}</p>
@@ -73,38 +85,46 @@ const items = ordered.map((project, index) => {
                 </p>
               )}
             </div>
-            <figure class:list={['project__window', { 'project__window--strip': capture && !app }]}>
-              <div class:list={['project__frame', { 'project__frame--app': app, 'project__frame--plate': !capture }]}>
-                {!capture && <Spectrum kind="plate" project={project} index={index} count={items.length} />}
-                {app && (
-                  <span class="project__backdrop">
-                    <Spectrum kind="plate" project={project} index={index} count={items.length} backdrop />
-                  </span>
-                )}
+            <figure class:list={['project__stage', { 'project__stage--plate': !capture && !external }]}>
+              <div class:list={['project__window', { 'project__window--plate': !capture && !external }]}>
+              {(capture || external) && (
+                <div class="project__bar" aria-hidden="true">
+                  <span class="project__dot project__dot--close" />
+                  <span class="project__dot project__dot--min" />
+                  <span class="project__dot project__dot--zoom" />
+                </div>
+              )}
+              <div class:list={['project__screen', { 'project__screen--plate': !capture && !external }]}>
+                {!capture && !external && <Spectrum kind="plate" project={project} index={index} count={items.length} />}
                 {capture && project.image && (
                   <Picture
                     src={capture}
                     alt={project.image.alt}
                     formats={['avif', 'webp']}
                     fallbackFormat="png"
-                    widths={app ? [360, 720] : [480, 800, 1200, 1600]}
-                    sizes={
-                      app
-                        ? '(min-width: 900px) 20rem, 60vw'
-                        : '(min-width: 1440px) 44rem, (min-width: 1240px) calc(90vw - 35rem), (min-width: 900px) calc(90vw - 24rem), 100vw'
-                    }
+                    widths={[800, 1200, 1600]}
+                    sizes="(min-width: 900px) 36rem, calc(100vw - 5rem)"
                     loading="lazy"
                     decoding="async"
                     class="project__image"
                   />
                 )}
+                {external && project.image && (
+                  <img
+                    class="project__image"
+                    src={external.src}
+                    srcset={external.srcset}
+                    sizes="(min-width: 900px) 36rem, calc(100vw - 5rem)"
+                    alt={project.image.alt}
+                    width={project.image.width}
+                    height={project.image.height}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                )}
                 {href && <a class="project__cover" href={href} target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true" />}
               </div>
-              {capture && !app && (
-                <div class="project__strip">
-                  <Spectrum kind="strip" project={project} index={index} count={items.length} />
-                </div>
-              )}
+              </div>
             </figure>
           </li>
         ))
@@ -116,7 +136,7 @@ const items = ordered.map((project, index) => {
 <style>
   .projects__list {
     display: grid;
-    gap: 6rem;
+    gap: 7rem;
     max-width: 68rem;
     margin: 4.5rem 0 0;
     padding: 0;
@@ -130,16 +150,33 @@ const items = ordered.map((project, index) => {
     }
   }
 
+  /* Impares: texto a la izquierda y ventana a la derecha; pares, al revés */
   .project {
+    --hi: #0b4553;
+    --lo: #04161c;
+    --angle: 135deg;
+    --edge: 92 200 220;
     display: grid;
     grid-template-columns: 22rem minmax(0, 1fr);
-    column-gap: 2rem;
-    align-items: start;
+    column-gap: 2.5rem;
+    align-items: center;
+  }
+
+  .project:nth-child(even) {
+    --hi: #6b1a2e;
+    --lo: #1c0710;
+    --angle: 225deg;
+    --edge: 230 120 145;
+    grid-template-columns: minmax(0, 1fr) 22rem;
   }
 
   .project__text {
     grid-column: 1;
     grid-row: 1;
+  }
+
+  .project:nth-child(even) .project__text {
+    grid-column: 2;
   }
 
   .project__title {
@@ -188,74 +225,188 @@ const items = ordered.map((project, index) => {
     outline-offset: 3px;
   }
 
-  /* La ventana de la derecha: cada una un poco más estrecha, siempre pegada al mismo borde */
-  .project__window {
+  /* Pantalla con el color del proyecto; la ventana va dentro, centrada */
+  .project__stage {
     grid-column: 2;
     grid-row: 1;
-    justify-self: end;
-    width: max(64%, calc(100% - var(--i) * 9%));
     margin: 0;
+    padding: clamp(1.25rem, 4vw, 3rem);
+    border-radius: 16px;
+    background: linear-gradient(var(--angle), var(--hi), var(--lo));
+    box-shadow: 0 0 0 1px rgb(238 241 248 / 0.14);
   }
 
-  .project__frame {
-    position: relative;
-    aspect-ratio: 16 / 10;
-    overflow: hidden;
-    border-radius: 3px;
-    background: #05070f;
-    outline: 1px solid rgb(238 241 248 / 0.14);
-    outline-offset: -1px;
-    transition: outline-color 0.3s ease;
+  .project:nth-child(even) .project__stage {
+    grid-column: 1;
   }
 
-  .project__window--strip .project__frame {
-    border-radius: 3px 3px 0 0;
-  }
-
-  /* Sin captura: una banda de espectro sin fondo ni marco, que se disuelve en el cielo */
-  .project__frame--plate {
-    container-type: inline-size;
-    aspect-ratio: 3 / 1;
-    overflow: visible;
+  .project__stage--plate {
+    padding: 0;
     border-radius: 0;
     background: none;
-    outline: 0;
+    box-shadow: none;
   }
 
-  .project__frame > :global(svg) {
-    width: 100%;
-    height: 100%;
-    opacity: 0.9;
-    transition: opacity 0.3s ease;
+  /* Ventana tipo macOS, igual en los dos proyectos. Cristal solo con gradientes: sin backdrop-filter, que frena el scroll */
+  .project__window {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #17181c;
   }
 
-  .project__frame :global(.project__image) {
+  /* Borde de luz degradado de 1 px, con el tono del proyecto en la esquina inferior */
+  .project__window:not(.project__window--plate)::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(
+      135deg,
+      rgb(255 255 255 / 0.6) 0%,
+      rgb(255 255 255 / 0.14) 30%,
+      rgb(255 255 255 / 0.05) 55%,
+      rgb(var(--edge) / 0.55) 100%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* Barra con escarcha hecha de gradientes; la captura empieza debajo y no se tapa nada */
+  .project__bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 2.25rem;
+    padding-left: 12px;
+    background:
+      linear-gradient(90deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.02) 65%),
+      linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0)),
+      rgb(38 39 45 / 0.92);
+    border-bottom: 1px solid rgb(0 0 0 / 0.35);
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.07);
+    pointer-events: none;
+  }
+
+  /* Reflejo e inclinación: solo con puntero fino y movimiento permitido */
+  .project__window::after {
+    content: '';
+    position: absolute;
+    inset: -50%;
+    z-index: 5;
+    background: radial-gradient(
+      circle at center,
+      rgb(255 255 255 / 0.13) 0,
+      rgb(255 255 255 / 0.05) 14%,
+      rgb(255 255 255 / 0) 32%
+    );
+    opacity: 0;
+    pointer-events: none;
+    display: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .project__stage:not(.project__stage--plate) {
+      perspective: 900px;
+    }
+
+    .project__window {
+      transform: rotateX(calc(var(--ry, 0) * -3deg)) rotateY(calc(var(--rx, 0) * 3deg));
+    }
+
+    .project__window.is-tilting {
+      will-change: transform;
+    }
+
+    .project__window::after {
+      display: block;
+      transform: translate(calc(var(--rx, 0) * 20%), calc(var(--ry, 0) * 20%));
+      transition: opacity 0.4s ease;
+    }
+
+    .project__window.is-tilting::after {
+      opacity: 1;
+    }
+
+    .project__window :global(.project__image) {
+      translate: calc(var(--rx, 0) * -6px) calc(var(--ry, 0) * -4px);
+      scale: 1.03;
+    }
+  }
+
+  .project__dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+  }
+
+  .project__dot--close {
+    background: #ff5f57;
+  }
+
+  .project__dot--min {
+    background: #febc2e;
+  }
+
+  .project__dot--zoom {
+    background: #28c840;
+  }
+
+  .project__screen {
+    position: relative;
+    aspect-ratio: 2 / 1;
+    overflow: hidden;
+  }
+
+  /* Brillo diagonal fijo sobre la captura */
+  .project__screen:not(.project__screen--plate)::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: linear-gradient(
+      115deg,
+      rgb(255 255 255 / 0.07) 0%,
+      rgb(255 255 255 / 0.03) 38%,
+      rgb(255 255 255 / 0) 55%
+    );
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+    pointer-events: none;
+  }
+
+  .project__screen :global(.project__image) {
+    display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
     object-position: top;
-    filter: brightness(0.86);
-    transition: filter 0.3s ease;
   }
 
-  /* Captura vertical: ocupa el 88 % del alto sobre su propia placa */
-  .project__frame--app :global(.project__image) {
-    position: absolute;
-    top: 6%;
-    left: 50%;
-    width: auto;
-    height: 88%;
-    translate: -50%;
-    border-radius: 0.9rem;
+  /* Respaldo sin captura: banda de espectro sin ventana ni marco */
+  .project__window--plate {
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
   }
 
-  .project__backdrop {
-    position: absolute;
-    inset: 0;
-    opacity: 0.45;
+  .project__screen--plate {
+    container-type: inline-size;
+    aspect-ratio: 3 / 1;
+    overflow: visible;
   }
 
-  .project__backdrop :global(svg) {
+  .project__screen--plate > :global(svg) {
     width: 100%;
     height: 100%;
   }
@@ -264,23 +415,7 @@ const items = ordered.map((project, index) => {
   .project__cover {
     position: absolute;
     inset: 0;
-  }
-
-  .project__strip {
-    height: 8px;
-    margin-top: 2px;
-    overflow: hidden;
-    border-radius: 0 0 3px 3px;
-    opacity: 0.85;
-    transform-origin: top;
-    transition:
-      transform 0.3s ease,
-      opacity 0.3s ease;
-  }
-
-  .project__strip :global(svg) {
-    width: 100%;
-    height: 100%;
+    z-index: 3;
   }
 
   /* Hover de fila y foco de teclado encienden lo mismo; sin enlaces no hay estados */
@@ -288,82 +423,60 @@ const items = ordered.map((project, index) => {
     color: var(--layer-light);
   }
 
-  .project--linked:is(:hover, :focus-within) .project__frame {
-    outline-color: var(--layer-light);
-  }
-
-  .project--linked:is(:hover, :focus-within) .project__frame > :global(svg) {
-    opacity: 1;
-  }
-
-  .project--linked:is(:hover, :focus-within) :global(.project__image) {
-    filter: none;
-  }
-
-  .project--linked:is(:hover, :focus-within) .project__strip {
-    opacity: 1;
-    transform: scaleY(1.75);
-  }
-
-  .project__frame:active :global(.project__image) {
-    filter: brightness(0.95);
+  .project--linked:is(:hover, :focus-within) .project__stage:not(.project__stage--plate) {
+    box-shadow: 0 0 0 2px var(--layer-light);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .project__title,
-    .project__frame,
-    .project__frame > :global(svg),
-    .project__frame :global(.project__image),
-    .project__strip {
+    .project__title {
       transition: none;
     }
   }
 
   @media (max-width: 899px) {
     .projects__list {
-      gap: 4rem;
+      gap: 5.5rem;
       margin-top: 3rem;
       max-width: none;
     }
 
-    .project {
+    .project,
+    .project:nth-child(even) {
       grid-template-columns: minmax(0, 1fr);
       row-gap: 1.4rem;
     }
 
-    .project__text {
+    .project__text,
+    .project:nth-child(even) .project__text {
       grid-column: 1;
       grid-row: 2;
+      text-align: left;
     }
 
     .project__summary {
       max-width: none;
     }
 
-    /* Primero la ventana: todas al ancho del texto y la primera a sangre */
-    .project__window {
+    .project__stage,
+    .project:nth-child(even) .project__stage {
       grid-column: 1;
       grid-row: 1;
-      justify-self: stretch;
-      width: 100%;
+      border-radius: 14px;
     }
 
-    .project:first-child .project__window {
-      margin-inline: calc(var(--gutter) * -1);
-      width: auto;
+    .project__window {
+      border-radius: 10px;
     }
 
-    .project__frame--plate {
-      aspect-ratio: 39 / 15;
+    .project__bar {
+      height: 2rem;
+      gap: 7px;
+      padding-left: 10px;
     }
 
-    .project:first-child .project__frame {
-      border-radius: 0;
-      outline: 0;
-    }
-
-    .project:first-child .project__window--strip .project__frame {
-      border-radius: 0;
+    .project__dot {
+      width: 10px;
+      height: 10px;
     }
   }
 </style>

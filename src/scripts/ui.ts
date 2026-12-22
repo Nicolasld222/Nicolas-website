@@ -226,11 +226,15 @@ document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => 
     try {
       await navigator.clipboard.writeText(value);
       label.textContent = 'Copiado';
+      button.dataset.copied = '';
     } catch {
       // Sin permiso para el portapapeles: se muestra el correo para copiarlo a mano
       label.textContent = value;
     }
     window.clearTimeout(timer);
-    timer = window.setTimeout(() => (label.textContent = original), 2600);
+    timer = window.setTimeout(() => {
+      label.textContent = original;
+      delete button.dataset.copied;
+    }, 2600);
   });
 });

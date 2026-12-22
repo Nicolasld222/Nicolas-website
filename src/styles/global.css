@@ -247,7 +247,7 @@ main:focus {
 }
 
 .link:hover {
-  color: var(--layer-light, var(--light));
+  color: #96beff;;
   text-decoration-color: currentColor;
 }
 
