@@ -9,7 +9,7 @@ const sections = layers.filter((layer) => layer.id !== 'inicio');
 <header class="header">
   <div class="header__id">
     <a class="header__home" href="#inicio">{profile.name}</a>
-    <span class="header__readout" aria-hidden="true" data-depth-readout>{start}</span>
+    <!-- <span class="header__readout" aria-hidden="true" data-depth-readout>{start}</span> -->
   </div>
   <nav class="header__nav" aria-label="Secciones">
     <ul>
@@ -37,9 +37,9 @@ const sections = layers.filter((layer) => layer.id !== 'inicio');
           <li>
             <a class="menu__link" href={`#${layer.id}`}>
               <span class="menu__label">{layer.label}</span>
-              <span class="menu__place">
+              {/* <span class="menu__place">
                 {layer.place}, a {formatDistance(layer.km)}
-              </span>
+              </span> */}
             </a>
           </li>
         ))
